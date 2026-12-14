@@ -133,9 +133,11 @@ int in_scale(int semi);
 int key_is_white(int idx);
 
 /* the browser build has no libc: tiny replacements (web/build.sh -DTQB_FREESTANDING) */
-#ifdef TQB_FREESTANDING
+#if defined(TQB_FREESTANDING)
 void *memset(void *d, int c, unsigned long n);
 void *memcpy(void *d, const void *s, unsigned long n);
+#elif defined(TQB_DEVICE) && !defined(PLAT_HOST)
+void *memset(void *d, int c, unsigned n);          /* felucca-bsp's chip/libc.c */
 #else
 #include <string.h>
 #endif

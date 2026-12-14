@@ -18,14 +18,14 @@ void *memcpy(void *d, const void *s, unsigned long n) { unsigned char *p = d; co
 #endif
 
 void dsp_init(void) {
-    /* sine table via a rotating phasor, no libm needed */
-    double c = 1.0, s = 0.0, w = 6.283185307179586 / SIN_N;
-    double cw = 1.0 - w * w / 2 + w * w * w * w / 24 - w * w * w * w * w * w / 720;
-    double sw = w - w * w * w / 6 + w * w * w * w * w / 120 - w * w * w * w * w * w * w / 5040;
+    /* sine table via a rotating phasor, renormalised: no libm, no double maths on the device */
+    float w = TQB_2PI / SIN_N, w2 = w * w;
+    float cw = 1.f - w2 / 2.f + w2 * w2 / 24.f, sw = w - w * w2 / 6.f + w * w2 * w2 / 120.f;
+    float c = 1.f, s = 0.f;
     for (int i = 0; i <= SIN_N; i++) {
-        g_sin[i] = (float)s;
-        double nc = c * cw - s * sw, ns = s * cw + c * sw; c = nc; s = ns;
-        if ((i & 255) == 255) { double m = c * c + s * s; m = (3.0 - m) * 0.5; c *= m; s *= m; }
+        g_sin[i] = s;
+        float nc = c * cw - s * sw, ns = s * cw + c * sw; c = nc; s = ns;
+        float m = (3.f - (c * c + s * s)) * 0.5f; c *= m; s *= m;
     }
     g_sin[0] = 0.f; g_sin[SIN_N / 2] = 0.f; g_sin[SIN_N] = 0.f;
 }
