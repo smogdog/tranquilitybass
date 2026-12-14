@@ -1,0 +1,16 @@
+name: browser-preview
+on: [push, workflow_dispatch]
+jobs:
+  wasm:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y clang lld
+      - name: Native test (levels, NaN, CPU)
+        run: cd test && gcc -O2 -fno-builtin -w -o harness harness.c ../fw/engine.c ../fw/main.c ../fw/ui.c -lm && ./harness 32
+      - name: Build WebAssembly preview
+        run: |
+          cd web && ./build.sh
+          python3 -c "import base64;b=base64.b64encode(open('tqb.wasm','rb').read()).decode();open('index.html','w').write(open('template.html').read().replace('__WASM__',b))"
+      - uses: actions/upload-artifact@v4
+        with: { name: tranquility-bass-preview, path: web/index.html }

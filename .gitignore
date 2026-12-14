@@ -1,0 +1,7 @@
+web/index.html
+web/tqb.wasm
+test/harness
+test/solo
+test/*.ppm
+test/*.png
+test/*.wav
