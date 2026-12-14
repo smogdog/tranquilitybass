@@ -1,0 +1,49 @@
+# Tranquility Bass: the site (front page, web installer, browser emulator) on GitHub Pages, made from a release's
+# attested package. Runs when a release is published, or by hand with a tag.
+# Needs Settings -> Pages -> Source: "GitHub Actions".
+name: site
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag: { description: "release tag, e.g. v0.3-beta", required: true }
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency: { group: pages, cancel-in-progress: false }
+jobs:
+  site:
+    runs-on: ubuntu-24.04
+    environment: { name: github-pages, url: "${{ steps.deploy.outputs.page_url }}" }
+    steps:
+      - uses: actions/checkout@v4
+        with: { submodules: recursive }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: python3 -m pip install Pillow
+      - name: The release's package
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          set -euo pipefail
+          mkdir -p app/build
+          gh release download "$TAG" --pattern '*.fwsc' --dir app/build
+          echo "VERSION=${TAG#v}" >> "$GITHUB_ENV"
+      - name: Emscripten (the browser emulator)
+        run: |
+          git clone -q https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
+          git -C "$RUNNER_TEMP/emsdk" checkout -q a2b92777574c2feda07994cd4f1079a3dfc151f8
+          "$RUNNER_TEMP/emsdk/emsdk" install 6.0.10 && "$RUNNER_TEMP/emsdk/emsdk" activate 6.0.10
+      - name: Emulator and site
+        run: |
+          set -euo pipefail
+          set +u; source "$RUNNER_TEMP/emsdk/emsdk_env.sh"; set -u
+          python3 base/tools/build.py app --web --release "$VERSION"
+          python3 base/tools/make_site.py app "app/build/tqbass-$VERSION.fwsc" "$VERSION" app/build/site
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: app/build/site }
+      - id: deploy
+        uses: actions/deploy-pages@v4
