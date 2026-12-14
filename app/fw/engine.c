@@ -12,8 +12,10 @@ float g_sin[SIN_N + 1];
 static rng_t R = { 0x1234567u };      /* audio noise */
 static rng_t G = { 0x5EED1969u };     /* generative choices (reseedable) */
 
+#ifdef TQB_FREESTANDING
 void *memset(void *d, int c, unsigned long n) { unsigned char *p = d; while (n--) *p++ = (unsigned char)c; return d; }
 void *memcpy(void *d, const void *s, unsigned long n) { unsigned char *p = d; const unsigned char *q = s; while (n--) *p++ = *q++; return d; }
+#endif
 
 void dsp_init(void) {
     /* sine table via a rotating phasor, no libm needed */
@@ -163,11 +165,11 @@ static float crush_hold, crush_cnt;
 static float bar_sec;
 
 /* ---- delay (ping-pong) ---- */
-#define DLY_MAX 48000
-static float dlyL[DLY_MAX], dlyR[DLY_MAX]; static int dly_w; static op_t dly_lpL, dly_lpR;
+#define DLY_MAX 36000   /* 0.75 s at 48 kHz, int16: 141 KB */
+static int16_t dlyL[DLY_MAX] TQB_POOL, dlyR[DLY_MAX] TQB_POOL; static int dly_w; static op_t dly_lpL, dly_lpR;
 /* ---- reverb (4-line FDN + 2 allpass diffusers) ---- */
 #define RV_MAX 6200
-static float rv[4][RV_MAX]; static int rv_w[4], rv_len[4]; static op_t rv_damp[4];
+static float rv[4][RV_MAX] TQB_POOL; static int rv_w[4], rv_len[4]; static op_t rv_damp[4];
 static float ap1[400], ap2[800]; static int ap1w, ap2w, ap1n, ap2n;
 static float rv_g[4];
 
@@ -409,7 +411,7 @@ void fw_audio(float *Lo, float *Ro, int n) {
     const kit_t *kit = &KITS[T.kit]; (void)kit;
     float pad_g = svf_g(350.f + 2600.f * T.pad_tone * T.pad_tone, sr);
     float key_cut = 180.f + 7000.f * T.tone * T.tone;
-    float dly_len = 3.f * step_len; if (dly_len > DLY_MAX - 2) dly_len = DLY_MAX - 2;
+    float dly_len = 3.f * step_len; while (dly_len > DLY_MAX - 2) dly_len *= 0.5f;   /* slow tempos: half the time */
     float rt = 2.5f + 14.f * T.space_size;
     for (int i = 0; i < 4; i++) rv_g[i] = exp2_f(-3.f * 3.321928f * (float)rv_len[i] * inv / rt);
     float pad_lfo_inc = 0.07f * inv;
@@ -596,9 +598,9 @@ void fw_audio(float *Lo, float *Ro, int n) {
 
         /* echo: ping-pong, 3/16 */
         int dl = (int)dly_len, rd = dly_w - dl; if (rd < 0) rd += DLY_MAX;
-        float eL = dlyL[rd], eR = dlyR[rd];
-        dlyL[dly_w] = op_lp(&dly_lpL, dsend + eR * .48f, .45f);
-        dlyR[dly_w] = op_lp(&dly_lpR, eL * .48f, .45f);
+        float eL = dlyL[rd] * (1.f / 16384.f), eR = dlyR[rd] * (1.f / 16384.f);
+        dlyL[dly_w] = (int16_t)(clampf(op_lp(&dly_lpL, dsend + eR * .48f, .45f), -1.99f, 1.99f) * 16384.f);
+        dlyR[dly_w] = (int16_t)(clampf(op_lp(&dly_lpR, eL * .48f, .45f), -1.99f, 1.99f) * 16384.f);
         if (++dly_w >= DLY_MAX) dly_w = 0;
 
         /* reverb: diffuse, then a 4x4 Householder feedback network */

@@ -1,0 +1,19 @@
+# Tranquility Bass: build settings for fm1-base's tools/build.py
+name = "TQBASS"                  # names the build's files: app/build/tqbass.fwsc
+id_prefix = "FM-1_1969"          # package identity: dev FM-1_196900, releases FM-1_1969XXYYZZ
+usb_manufacturer = "smogdog"
+usb_product = "TRANQUILITY BASS"
+o2 = ["fw/engine.c", "fw/main.c", "fw/ui.c"]   # the firmware, compiled apart at -O2
+os = ["fw/ui.c", "fw/main.c"]                  # off the audio path: smaller
+o2_cflags = ["-DTQB_DEVICE"]
+# the site and firmware.json
+tagline = "80s boom-bap beats under a generative space score"
+repo = "https://github.com/smogdog/tranquilitybass"
+licence = "CC0-1.0"
+credits = "Built on fm1-base by Charles Vestal and felucca-bsp by Leo Kuroshita (Hügelton Instruments)."
+author = "Hans G. Meier (smogdog)"
+description = "A drum machine and a space score in one: synthesized 808, DMX and SP12-style kits with swing and 12-bit crunch, playing under a generative ambient of organ drone, pads, an FM pulse and radio comms with Quindar tones. IGNITE and LIFTOFF for swells and endless risers, and keys locked to the song's scale to play melody on top."
+tags = ["drum-machine", "ambient", "generative", "synth"]
+install = "https://smogdog.github.io/tranquilitybass/install/"
+site = "https://smogdog.github.io/tranquilitybass/"
+screenshot = "app/docs/img/screen-mission.png"

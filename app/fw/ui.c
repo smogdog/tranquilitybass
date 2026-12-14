@@ -9,14 +9,20 @@ static const uint16_t C_BG = RGB(0x0a, 0x06, 0x04), C_D = RGB(0x4a, 0x26, 0x08),
     C_G = RGB(0x39, 0xff, 0x5a), C_GD = RGB(0x13, 0x55, 0x1f), C_R = RGB(0xff, 0x3b, 0x1f), C_RD = RGB(0x55, 0x12, 0x08),
     C_DD = RGB(0x24, 0x13, 0x06);
 
+/* drawing goes into a band of rows (BY0 .. BY0+BH-1): the FM-1 has no RAM for a whole 240x240 frame,
+ * so the screen is drawn band by band and only changed bands are sent */
 static uint16_t *FB;
+static int BY0, BH;
 
 /* ---------- primitives ---------- */
-static inline void px(int x, int y, uint16_t c) { if ((unsigned)x < SCR && (unsigned)y < SCR) FB[y * SCR + x] = c; }
+static inline void px(int x, int y, uint16_t c) { y -= BY0; if ((unsigned)x < SCR && (unsigned)y < (unsigned)BH) FB[y * SCR + x] = c; }
 static void rect(int x, int y, int w, int h, uint16_t c) {
-    if (x < 0) { w += x; x = 0; } if (y < 0) { h += y; y = 0; }
-    if (x + w > SCR) w = SCR - x; if (y + h > SCR) h = SCR - y;
-    for (int j = 0; j < h; j++) { uint16_t *p = FB + (y + j) * SCR + x; for (int i = 0; i < w; i++) p[i] = c; }
+    if (x < 0) { w += x; x = 0; }
+    if (y < BY0) { h -= BY0 - y; y = BY0; }
+    if (x + w > SCR) w = SCR - x;
+    if (y + h > BY0 + BH) h = BY0 + BH - y;
+    if (w <= 0 || h <= 0) return;
+    for (int j = 0; j < h; j++) { uint16_t *p = FB + (y - BY0 + j) * SCR + x; for (int i = 0; i < w; i++) p[i] = c; }
 }
 static void box(int x, int y, int w, int h, uint16_t c) { rect(x, y, w, 1, c); rect(x, y + h - 1, w, 1, c); rect(x, y, 1, h, c); rect(x + w - 1, y, 1, h, c); }
 static void line(int x0, int y0, int x1, int y1, uint16_t c) {
@@ -28,10 +34,14 @@ static void line(int x0, int y0, int x1, int y1, uint16_t c) {
 static const uint8_t BAYER[16] = { 0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5 };
 static void dither(int x, int y, int w, int h, int level, uint16_t c) {
     if (level <= 0) return;
+    if (y < BY0) { h -= BY0 - y; y = BY0; }
+    if (y + h > BY0 + BH) h = BY0 + BH - y;
+    if (h <= 0) return;
     for (int j = 0; j < h; j++) for (int i = 0; i < w; i++)
         if (BAYER[((y + j) & 3) * 4 + ((x + i) & 3)] < level) px(x + i, y + j, c);
 }
 static void disc(int cx, int cy, int r, uint16_t c, int level) {
+    if (cy + r < BY0 || cy - r >= BY0 + BH) return;
     for (int dy = -r; dy <= r; dy++) for (int dx = -r; dx <= r; dx++)
         if (dx * dx + dy * dy <= r * r + r / 2) {
             int x = cx + dx, y = cy + dy;
@@ -66,6 +76,7 @@ static const uint8_t FONT[64][7] = {
 static int slen(const char *s) { int n = 0; while (s[n]) n++; return n; }
 static int text_w(const char *s, int sc) { return slen(s) * 6 * sc - sc; }
 static void text(const char *s, int x, int y, uint16_t c, int sc, int align) {
+    if (y + 7 * sc < BY0 || y >= BY0 + BH) return;
     int w = text_w(s, sc);
     if (align == 1) x -= w / 2; else if (align == 2) x -= w;
     for (int i = 0; s[i]; i++) {
@@ -441,12 +452,17 @@ static void draw_mix(knob_t *kn) {
     kn[3].k = "DRIVE"; pct(kn[3].v, T.drive);
 }
 
-void fw_draw(uint16_t *fb) {
-    FB = fb;
+void fw_ui_tick(void) {
     T.frame++;
     if (T.last_quindar < 1000) T.last_quindar++;
-    if (T.boot > 0) { T.boot--; draw_boot(); return; }
-    rect(0, 0, SCR, SCR, C_BG);
+    if (T.boot > 0) T.boot--;
+    if (T.toast_t > 0) T.toast_t--;
+}
+
+void fw_draw_band(uint16_t *fb, int y0, int h) {
+    FB = fb; BY0 = y0; BH = h;
+    if (T.boot > 0) { draw_boot(); return; }
+    rect(0, y0, SCR, h, C_BG);
     knob_t kn[4]; for (int i = 0; i < 4; i++) { kn[i].k = ""; kn[i].v[0] = 0; }
     switch (T.page) {
     case PG_MISSION: draw_mission(kn); break;
@@ -458,9 +474,10 @@ void fw_draw(uint16_t *fb) {
     header();
     footer(kn);
     if (T.toast_t > 0) {
-        T.toast_t--;
         int w = text_w(T.toast, 1) + 16;
         rect(120 - w / 2, 96, w, 19, C_BG); box(120 - w / 2, 96, w, 19, C_O); box(120 - w / 2 + 2, 98, w - 4, 15, C_D);
         text(T.toast, 120, 102, C_W, 1, 1);
     }
 }
+
+void fw_draw(uint16_t *fb) { fw_ui_tick(); fw_draw_band(fb, 0, SCR); }

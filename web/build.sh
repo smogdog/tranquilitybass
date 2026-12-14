@@ -1,9 +1,9 @@
 #!/bin/sh
 # Builds the browser preview: firmware C -> tqb.wasm
 set -e
-clang --target=wasm32 -O2 -nostdlib -ffreestanding -fno-builtin -w \
+clang --target=wasm32 -O2 -nostdlib -ffreestanding -fno-builtin -DTQB_FREESTANDING -w \
   -Wl,--no-entry -Wl,--export=web_L -Wl,--export=web_R -Wl,--export=web_fb -Wl,--export=web_init \
   -Wl,--export=web_audio -Wl,--export=web_draw -Wl,--export=web_input -Wl,--export=web_state \
   -Wl,--initial-memory=2097152 -Wl,-z,stack-size=65536 \
-  -o tqb.wasm web.c ../fw/engine.c ../fw/main.c ../fw/ui.c
+  -o tqb.wasm web.c ../app/fw/engine.c ../app/fw/main.c ../app/fw/ui.c
 ls -l tqb.wasm

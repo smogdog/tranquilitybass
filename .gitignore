@@ -5,3 +5,4 @@ test/solo
 test/*.ppm
 test/*.png
 test/*.wav
+app/build/

@@ -1,0 +1,55 @@
+# Tranquility Bass in the host simulator: ./build.sh --host, then
+#   app/build/host/tqbass_host app/tests/basic.txt app/build/host
+wait 300
+shot boot.png
+wait 4500
+expect boot 0
+expect page 0
+wav ambient.wav
+wait 2000
+wavstop
+expect peak_db_min -40
+tap PLAY
+wait 1200
+expect playing 1
+shot mission.png
+tap SEQ
+wait 100
+expect page 1
+key 2 down
+wait 30
+key 2 up
+turn K2 2
+wait 400
+shot beat.png
+wav beat.wav
+wait 3000
+wavstop
+expect peak_db_min -20
+tap FX
+wait 100
+expect page 2
+turn K1 5
+wait 200
+shot orbit.png
+tap EDIT
+wait 50
+key 7 down
+wait 300
+shot keys.png
+key 7 up
+tap GLO
+wait 300
+shot mix.png
+tap ENV
+tap LFO
+wait 2000
+tap HOME
+wait 600
+shot events.png
+master 300
+wait 100
+master 4096
+tap PLAY
+wait 300
+expect playing 0

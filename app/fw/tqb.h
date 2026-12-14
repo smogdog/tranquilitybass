@@ -11,24 +11,47 @@
 #define TQB_H
 
 #include <stdint.h>
+#include "tqb_api.h"
+
+/* every global gets a tqb_ prefix at link time, so nothing collides with a platform */
+#define T            tqb_state
+#define g_sr         tqb_sr
+#define g_sin        tqb_sin
+#define dsp_init     tqb_dsp_init
+#define kit_name     tqb_kit_name
+#define pattern_name tqb_pattern_name
+#define scale_name   tqb_scale_name
+#define patch_name   tqb_patch_name
+#define note_name    tqb_note_name
+#define chord_quality tqb_chord_quality
+#define chord_root   tqb_chord_root
+#define load_pattern tqb_load_pattern
+#define engine_init  tqb_engine_init
+#define engine_note  tqb_engine_note
+#define engine_ignite tqb_engine_ignite
+#define engine_reseed tqb_engine_reseed
+#define n_kits       tqb_n_kits
+#define n_patterns   tqb_n_patterns
+#define n_scales     tqb_n_scales
+#define n_patches    tqb_n_patches
+#define toast        tqb_toast
+#define drum_level   tqb_drum_level
+#define kit_crunch   tqb_kit_crunch
+#define key_sounding tqb_key_sounding
+#define in_scale     tqb_in_scale
+#define key_is_white tqb_key_is_white
+
+/* big buffers: the FM-1's .pool RAM region (fm1.toml o2_cflags -DTQB_DEVICE) */
+#if defined(TQB_DEVICE) && !defined(PLAT_HOST)
+#define TQB_POOL __attribute__((section(".pool")))
+#else
+#define TQB_POOL
+#endif
+
 #include "dsp.h"
 
-#define TQB_VERSION "0.2.0"
 #define SCR 240
 
-/* ---- inputs ---- */
-enum { IN_KEY = 0, IN_BTN = 1, IN_ENC = 2, IN_POT = 3 };   /* POT: MASTER volume, 0..1000 */
-/* encoders -> FM-1 panel: KNOB1-4, SELECT, PRESETS, ALGORITHM */
-enum { ENC_K1, ENC_K2, ENC_K3, ENC_K4, ENC_DIAL, ENC_TEMPO, ENC_SPACE, ENC_N };
-/* function buttons -> FM-1 panel:
- * PLAY=PLAY/STOP  FILL=REC  IGNITE=ENV  LIFTOFF=LFO  MISSION=HOME  BEAT=SEQ
- * ORBIT=FX  KEYS=EDIT  MIX=GLO  SHIFT=SEL  LOCK=SAVE  RESEED=ARP  OCT-/OCT+ */
-enum {
-    BTN_PLAY, BTN_FILL, BTN_IGNITE, BTN_LIFTOFF,
-    BTN_MISSION, BTN_BEAT, BTN_ORBIT, BTN_KEYS,
-    BTN_MIX, BTN_SHIFT, BTN_LOCK, BTN_RESEED,
-    BTN_OCTDN, BTN_OCTUP, BTN_N
-};
 #define NKEYS 27   /* the FM-1 keybed: F..G (16 lower keys + 11 upper) */
 
 /* ---- pages ---- */
@@ -87,11 +110,6 @@ typedef struct {
 extern tqb_t T;
 extern float g_sr;
 
-/* platform contract */
-void fw_init(float sr);
-void fw_audio(float *L, float *R, int n);
-void fw_input(int type, int id, int value);
-void fw_draw(uint16_t *fb);
 
 /* engine internals shared with the UI */
 const char *kit_name(int k);
@@ -114,8 +132,12 @@ int key_sounding(int idx);
 int in_scale(int semi);
 int key_is_white(int idx);
 
-/* tiny libc replacements (no stdlib on either target) */
+/* the browser build has no libc: tiny replacements (web/build.sh -DTQB_FREESTANDING) */
+#ifdef TQB_FREESTANDING
 void *memset(void *d, int c, unsigned long n);
 void *memcpy(void *d, const void *s, unsigned long n);
+#else
+#include <string.h>
+#endif
 
 #endif

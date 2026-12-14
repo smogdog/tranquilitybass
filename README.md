@@ -1,20 +1,30 @@
 # Tranquility Bass — firmware for the M-VAVE FM-1
 
 80s boom-bap drum machine + generative space ambient + playable keys.
-Version 0.2.0, browser prototype stage.
+Version 0.3.0: runs on fm1-base (host simulator tested); first hardware builds.
 
 ## What's in here
 
 ```
-fw/        the firmware, plain C, no libc, no libm
-  tqb.h      state + the 4-function platform contract
-  dsp.h      oscillators, filters, fast math
-  engine.c   sound: drums, bass, drone, pads, pulse, comms, ignite, liftoff, keys, echo, reverb
-  main.c     boot, controls, pages
-  ui.c       240x240 RGB565 screens (MISSION, BEAT, ORBIT, KEYS, MIX)
-web/       browser preview: web.c glue, build.sh (clang -> wasm), template.html
-test/      native harness: renders a scripted mission to out.wav, dumps screens, measures CPU
+app/            the FM-1 firmware, as an fm1-base app
+  fw/           the firmware itself: plain C, shared with the browser preview
+    tqb_api.h     the contract (fw_init, fw_audio, fw_input, fw_draw_band, ...)
+    engine.c      sound: drums, bass, drone, pads, pulse, comms, ignite, liftoff, keys, echo, reverb
+    main.c        controls, pages
+    ui.c          240x240 screens, drawn in bands
+  app.c         board layer: FM-1 panel -> fw_input, audio -> 24-bit, screen bands -> LCD, LEDs
+  fm1.toml      build settings
+  tests/        host simulator script (screenshots, sound checks)
+base/           fm1-base (submodule, with felucca-bsp in base/bsp)
+web/            browser preview (WebAssembly)
+test/           native engine harness
+build.sh        ./build.sh (firmware), ./build.sh --host, ./build.sh --web
 ```
+
+## Builds on GitHub
+
+Every push to main builds the firmware on GitHub (Actions → "Build and attest firmware"). The `packages` artifact
+holds `tqbass.fwsc`, the file to install. A tag `vX.Y` makes a signed release.
 
 ## Panel mapping (printed label → function)
 
@@ -46,19 +56,12 @@ A port only has to call four functions:
 Native cost: about 2 % of one x86 core. Estimate on the FM-1's 320 MHz pi32v2: 20–35 % of one core.
 Measure on hardware before adding voices.
 
-## Build the browser preview
+## Build locally
 
-```
-cd web && ./build.sh     # needs clang with the wasm32 target + wasm-ld
-```
-Then embed `tqb.wasm` as base64 into `template.html` at `__WASM__`.
-
-## Path to hardware (next session)
-
-1. **Base:** felucca-bsp (MPL-2.0, community board support for JieLi chips: clocks, flash, USB MIDI, I2S, OTA loader). It gives us the hardware and leaves the sound engine to us.
-2. **Wire up:** the I2S callback goes to `fw_audio`, the matrix/encoder scan to `fw_input`, and the ST7789 SPI push to `fw_draw` (full frame or dirty rows).
-3. **Map controls:** the real FM-1 key matrix (11×6) and its 7 encoders go to our IDs in `tqb.h`.
-4. **Build:** JieLi's pi32v2 clang only runs on Linux x86-64. On a Mac, use Docker as in Felucca's BUILDING.md, or a GitHub Actions workflow on your repo. The output is a `.fwsc` package.
+    git clone --recursive https://github.com/smogdog/tranquilitybass
+    ./build.sh --host && app/build/host/tqbass_host app/tests/basic.txt app/build/host   # simulator
+    ./build.sh            # firmware: needs JieLi's toolchain (base/tools/get_toolchain.sh; Docker on a Mac)
+    cd web && ./build.sh  # browser preview
 
 ## Flashing (when the .fwsc exists)
 

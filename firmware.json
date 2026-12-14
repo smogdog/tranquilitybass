@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "id": "tqbass",
+  "name": "smogdog",
+  "author": "Hans G. Meier (smogdog)",
+  "license": "CC0-1.0",
+  "tagline": "80s boom-bap beats under a generative space score",
+  "description": "A drum machine and a space score in one: synthesized 808, DMX and SP12-style kits with swing and 12-bit crunch, playing under a generative ambient of organ drone, pads, an FM pulse and radio comms with Quindar tones. IGNITE and LIFTOFF for swells and endless risers, and keys locked to the song's scale to play melody on top.",
+  "tags": ["drum-machine", "ambient", "generative", "synth"],
+  "install": "https://smogdog.github.io/tranquilitybass/install/",
+  "site": "https://smogdog.github.io/tranquilitybass/",
+  "source": "https://github.com/smogdog/tranquilitybass",
+  "screenshot": "app/docs/img/screen-mission.png",
+  "hardware": {
+    "models": ["FM-1"],
+    "flash": ["856014", "B36014"],
+    "features": ["usb-audio-in", "usb-audio-out", "screen-reader"]
+  },
+  "credits": "Built on fm1-base by Charles Vestal and felucca-bsp by Leo Kuroshita (Hügelton Instruments)."
+}

@@ -4,7 +4,7 @@
 #include <string.h>
 #include <math.h>
 #include <time.h>
-#include "../fw/tqb.h"
+#include "../app/fw/tqb.h"
 
 static void wav_hdr(FILE *f, int sr, int frames) {
     int bytes = frames * 4;
@@ -34,18 +34,18 @@ int main(int argc, char **argv) {
         double t = (double)pos / sr;
         /* a scripted mission */
         #define AT(x) (t >= (x) && t - 256.0 / sr < (x))
-        if (AT(4)) fw_input(IN_BTN, BTN_PLAY, 1);
-        if (AT(12)) fw_input(IN_BTN, BTN_IGNITE, 1);
-        if (AT(20)) { fw_input(IN_KEY, 2, 1); fw_input(IN_KEY, 9, 1); }
-        if (AT(22)) { fw_input(IN_KEY, 2, 0); fw_input(IN_KEY, 9, 0); }
-        if (AT(24)) fw_input(IN_BTN, BTN_LIFTOFF, 1);
-        if (AT(28)) { fw_input(IN_ENC, ENC_K3, 20); }           /* evolve up */
-        if (AT(32)) { T.page = PG_BEAT; fw_input(IN_ENC, ENC_K2, 2); } /* SP12 kit */
-        if (AT(40)) { fw_input(IN_BTN, BTN_FILL, 1); }
-        if (AT(42)) { fw_input(IN_BTN, BTN_FILL, 0); fw_input(IN_BTN, BTN_LIFTOFF, 1); }
-        if (AT(44)) { T.page = PG_KEYS; fw_input(IN_ENC, ENC_K1, 1); fw_input(IN_KEY, 14, 1); }
-        if (AT(46)) fw_input(IN_KEY, 14, 0);
-        if (AT(48)) { T.page = PG_MISSION; fw_input(IN_ENC, ENC_K2, 3); } /* lydian */
+        if (AT(4)) fw_input(TQ_IN_BTN, TQ_BTN_PLAY, 1);
+        if (AT(12)) fw_input(TQ_IN_BTN, TQ_BTN_IGNITE, 1);
+        if (AT(20)) { fw_input(TQ_IN_KEY, 2, 1); fw_input(TQ_IN_KEY, 9, 1); }
+        if (AT(22)) { fw_input(TQ_IN_KEY, 2, 0); fw_input(TQ_IN_KEY, 9, 0); }
+        if (AT(24)) fw_input(TQ_IN_BTN, TQ_BTN_LIFTOFF, 1);
+        if (AT(28)) { fw_input(TQ_IN_ENC, TQ_ENC_K3, 20); }           /* evolve up */
+        if (AT(32)) { T.page = PG_BEAT; fw_input(TQ_IN_ENC, TQ_ENC_K2, 2); } /* SP12 kit */
+        if (AT(40)) { fw_input(TQ_IN_BTN, TQ_BTN_FILL, 1); }
+        if (AT(42)) { fw_input(TQ_IN_BTN, TQ_BTN_FILL, 0); fw_input(TQ_IN_BTN, TQ_BTN_LIFTOFF, 1); }
+        if (AT(44)) { T.page = PG_KEYS; fw_input(TQ_IN_ENC, TQ_ENC_K1, 1); fw_input(TQ_IN_KEY, 14, 1); }
+        if (AT(46)) fw_input(TQ_IN_KEY, 14, 0);
+        if (AT(48)) { T.page = PG_MISSION; fw_input(TQ_IN_ENC, TQ_ENC_K2, 3); } /* lydian */
         int n = 256; if (pos + n > frames) n = frames - pos;
         fw_audio(L, Rr, n);
         for (int i = 0; i < n; i++) {

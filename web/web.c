@@ -1,5 +1,5 @@
 /* WebAssembly glue: the same firmware, with a browser as the "board". */
-#include "../fw/tqb.h"
+#include "../app/fw/tqb.h"
 static float bufL[1024], bufR[1024];
 static uint16_t fbuf[SCR * SCR];
 float *web_L(void) { return bufL; }
