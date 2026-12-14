@@ -1,6 +1,6 @@
 # Tranquility Bass: the site on GitHub Pages: front page, web installer (with the stock-firmware restore) and the
 # browser emulator, all from a release build of app/VERSION. Runs on every push to main that touches the app.
-# Needs Settings -> Pages -> Source: "GitHub Actions". (Signed releases: tag vX.Y, firmware.yml.)
+# Needs Settings -> Pages -> Source: "GitHub Actions" (on). (Signed releases: tag vX.Y, firmware.yml.)
 name: site
 on:
   push:
