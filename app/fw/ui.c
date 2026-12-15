@@ -322,8 +322,8 @@ static void draw_keys(knob_t *kn) {
             bi++;
         }
     }
-    static const char *PS[5] = { "ORGN", "CHOR", "GOLD", "NEBU", "VOX" };
-    kn[0].k = "PATCH"; put_s(kn[0].v, PS[T.patch % 5]);
+    static const char *PS[6] = { "ORGN", "CHOR", "GOLD", "NEBU", "BELT", "VOX" };
+    kn[0].k = "PATCH"; put_s(kn[0].v, PS[T.patch % 6]);
     kn[1].k = "TONE"; pct(kn[1].v, T.tone);
     kn[2].k = "RELEASE"; { int ms = (int)(T.release * 1000); if (ms >= 1000) { p = put_i(kn[2].v, ms / 1000, 0); p = put_s(p, "."); p = put_i(p, (ms / 100) % 10, 0); put_s(p, "S"); } else { p = put_i(kn[2].v, ms, 0); put_s(p, "MS"); } }
     kn[3].k = "ECHO"; pct(kn[3].v, T.echo);

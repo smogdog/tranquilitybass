@@ -87,3 +87,7 @@ The 11 upper keys fire mission transmissions (quindar tone, radio voice). CAPCOM
 last one pitched across the lower keys, and the COMMS layer lets them drift in by themselves. To change them, put
 WAV/MP3 files in `clips/` (sorted by name, "03 eagle has landed.mp3" shows as EAGLE HAS LANDED) and run
 `python3 tools/make_clips.py`. It writes `app/fw/clips_data.c`. NASA's mission audio is public domain.
+
+The clips in `clips/` are NASA mission audio (Mercury 6, Apollo 11, 12, 13), plus Sputnik 1's beacon and a Morse
+"APOLLO 11". `clips/pad/` holds VAN-ALLEN CHORUS: "chorus" plasma waves in Earth's radiation belts, recorded by the
+EMFISIS instrument on NASA's Van Allen Probes (University of Iowa). It loops as the 5th key sound.

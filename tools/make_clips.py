@@ -11,7 +11,7 @@ Needs ffmpeg."""
 import os, re, subprocess, sys, struct, math
 
 SR = 8000
-MAX_S = 6.0
+MAX_S = 15.0
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 SRC = os.path.join(ROOT, "clips")
@@ -25,8 +25,8 @@ STEP = [7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41,
 IDX = [-1, -1, -1, -1, 2, 4, 6, 8]
 
 
-def adpcm(samples):
-    pred, idx, out, nib = 0, 0, bytearray(), []
+def adpcm(samples, pred=0, idx=0):
+    out, nib = bytearray(), []
     for s in samples:
         step = STEP[idx]
         diff = s - pred
@@ -90,15 +90,65 @@ def morse(text, f=700.0, unit=0.045):
     return out[:int(3.0 * SR)]
 
 
+PAD_S, FADE_S = 10.0, 0.6
+
+
+def pad_lines():
+    """clips/pad/*: the first file becomes the looping key sound (VAN-ALLEN CHORUS): the busiest 10 s, evened out,
+    its end crossfaded into its start, the decoder's state at the loop point stored so the loop doesn't click."""
+    d = os.path.join(SRC, "pad")
+    files = sorted(f for f in os.listdir(d) if re.search(r"\.(wav|mp3|m4a|aiff?|flac|ogg)$", f, re.I)) if os.path.isdir(d) else []
+    if not files:
+        return ["const tqb_clip_t TQB_PAD = { \"\", 0, 0u, 0, 0 };"]
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", os.path.join(d, files[0]), "-ac", "1", "-ar", str(SR),
+                          "-af", "highpass=f=120,lowpass=f=3800", "-f", "s16le", "-"], check=True, capture_output=True).stdout
+    x = [v / 32768.0 for v in struct.unpack("<%dh" % (len(raw) // 2), raw)]
+    n, f = int(PAD_S * SR), int(FADE_S * SR)
+    best, at = -1.0, 0
+    for st in range(0, max(1, len(x) - n - f), SR // 2):       # the 10 s with the most going on
+        e = sum(abs(v) for v in x[st:st + n:8])
+        if e > best: best, at = e, st
+    seg = x[at:at + n + f]
+    # even out: a slow envelope, gently pulled towards its average
+    env, out, a = 0.0, [], 1.0 / (0.25 * SR)
+    for v in seg:
+        env += (abs(v) - env) * a; out.append(v)
+    envs, env = [], 0.0
+    for v in seg:
+        env += (abs(v) - env) * a; envs.append(env)
+    mean = sum(envs) / len(envs)
+    seg = [v * (mean / max(e, mean * 0.15)) ** 0.5 for v, e in zip(seg, envs)]
+    # loop: the extra tail fades into the head
+    loop = seg[:n]
+    for i in range(f):
+        g = i / f
+        loop[i] = loop[i] * g + seg[n + i] * (1 - g)
+    pk = max(abs(v) for v in loop) or 1
+    pcm = [int(v / pk * 29000) for v in loop]
+    pred0 = pcm[0]
+    b = adpcm(pcm, pred0, 24)
+    lines = ["static const uint8_t pad0[%d] = {" % len(b)]
+    for j in range(0, len(b), 24):
+        lines.append("    " + ",".join(str(v) for v in b[j:j + 24]) + ",")
+    lines.append("};")
+    label = re.sub(r"[^A-Za-z0-9 -]+", " ", os.path.splitext(files[0])[0]).upper().strip()[:24]
+    lines.append('const tqb_clip_t TQB_PAD = { "%s", pad0, %du, %d, 24 };' % (label, len(pcm), pred0))
+    print("pad: %s, %.1f s from %.1f s, %d KB" % (label, PAD_S, at / SR, len(b) // 1024))
+    return lines
+
+
 def main():
     clips = []
-    files = sorted(f for f in os.listdir(SRC) if re.search(r"\.(wav|mp3|m4a|aiff?|flac|ogg)$", f, re.I)) \
+    files = sorted(f for f in os.listdir(SRC) if re.search(r"\.(wav|mp3|m4a|aiff?|flac|ogg|morse)$", f, re.I)) \
         if os.path.isdir(SRC) else []
     if files and "--morse" not in sys.argv:
         for f in files[:16]:
             label = re.sub(r"^\d+[\s._-]*", "", os.path.splitext(f)[0])
             label = re.sub(r"[^A-Za-z0-9 ]+", " ", label).upper().strip()[:24] or "CLIP"
-            clips.append((label, load(os.path.join(SRC, f))))
+            if f.lower().endswith(".morse"):          # a text file: its words, in Morse code
+                clips.append((label, morse(open(os.path.join(SRC, f)).read().strip().upper())))
+            else:
+                clips.append((label, load(os.path.join(SRC, f))))
     else:
         for w in ["APOLLO 11", "EAGLE", "HOUSTON", "TRANQUILITY", "GO", "CONTACT", "LIFTOFF", "COLUMBIA", "SEA",
                   "MOON", "HOME"]:
@@ -115,9 +165,10 @@ def main():
         lines.append("};")
     lines.append("const tqb_clip_t TQB_CLIPS[] = {")
     for i, (label, x) in enumerate(clips):
-        lines.append('    { "%s", c%d, %du },' % (label, i, len(x)))
+        lines.append('    { "%s", c%d, %du, 0, 0 },' % (label, i, len(x)))
     lines.append("};")
     lines.append("const int TQB_NCLIPS = %d;" % len(clips))
+    lines += pad_lines()
     open(OUT, "w").write("\n".join(lines) + "\n")
     print("%d clips, %.1f s, %d KB -> %s" % (len(clips), sum(len(x) for _, x in clips) / SR, total // 1024, OUT))
     for label, x in clips:

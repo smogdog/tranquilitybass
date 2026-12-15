@@ -62,9 +62,21 @@ wav bite.wav
 wait 2500
 wavstop
 expect peak_db_min -30
-turn K1 4
+turn K1 5
 wait 100
 key 7 down
 wait 600
 shot vox.png
 key 7 up
+# VAN-ALLEN CHORUS: the looping pad, held past its loop point
+turn K1 -1
+wait 100
+key 9 down
+key 13 down
+wav pad.wav
+wait 11500
+wavstop
+key 9 up
+key 13 up
+expect peak_db_min -30
+shot pad.png

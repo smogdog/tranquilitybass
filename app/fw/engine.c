@@ -145,9 +145,10 @@ void load_pattern(int p) {
 }
 
 /* ---- key patches ---- */
-static const char *PATCH[] = { "SATURN ORGAN", "VOYAGER CHOIR", "GOLDEN RECORD", "NEBULA STRINGS", "CAPCOM VOX" };
-#define PATCH_VOX 4
-int n_patches(void) { return 5; }
+static const char *PATCH[] = { "SATURN ORGAN", "VOYAGER CHOIR", "GOLDEN RECORD", "NEBULA STRINGS", "VAN-ALLEN CHORUS", "CAPCOM VOX" };
+#define PATCH_PAD 4
+#define PATCH_VOX 5
+int n_patches(void) { return 6; }
 const char *patch_name(int p) { return PATCH[p]; }
 
 /* ====================================================================== */
@@ -167,7 +168,8 @@ static pls_t PLS[NPLS]; static int pls_rr;
 typedef struct { float f, ft, ph, ph2, amp, env, gate, glide; svf_t flt; int len; } bass_t;
 static bass_t B;
 
-typedef struct { int on, gate, note; float f, ph, ph2, ph3, mph, amp, env, stage, idx, pan; svf_t flt, f2, f3; } key_t;
+typedef struct { int on, gate, note; float f, ph, ph2, ph3, mph, amp, env, stage, idx, pan; svf_t flt, f2, f3;
+                 uint32_t si; int spred, sidx; float sfrac, s0, s1; } key_t;   /* s*: the looping pad */
 #define NKV 6
 static key_t K[NKV];
 static float kv_lfo;
@@ -193,11 +195,23 @@ static float cv_decode(cv_t *v) {
     v->idx += ADPCM_IDX[code & 7]; if (v->idx < 0) v->idx = 0; if (v->idx > 88) v->idx = 88;
     return v->pred * (1.f / 32768.f);
 }
+/* one step of the pad's loop: at its end the decoder goes back to the state stored for sample 0 */
+static float pad_decode(key_t *k) {
+    const tqb_clip_t *c = &TQB_PAD;
+    if (k->si >= c->n) { k->si = 0; k->spred = c->pred0; k->sidx = c->idx0; }
+    uint8_t b = c->data[k->si >> 1]; int code = (k->si & 1) ? b >> 4 : b & 15; k->si++;
+    int step = ADPCM_STEP[k->sidx], d = step >> 3;
+    if (code & 4) d += step; if (code & 2) d += step >> 1; if (code & 1) d += step >> 2;
+    k->spred += (code & 8) ? -d : d;
+    if (k->spred > 32767) k->spred = 32767; if (k->spred < -32768) k->spred = -32768;
+    k->sidx += ADPCM_IDX[code & 7]; if (k->sidx < 0) k->sidx = 0; if (k->sidx > 88) k->sidx = 88;
+    return k->spred * (1.f / 32768.f);
+}
 static cv_t *cv_start(int clip, float rate, float gain, int radio, int wait) {
     if (TQB_NCLIPS <= 0) return 0;
     cv_t *v = &CV[cv_rr]; cv_rr = (cv_rr + 1) % NCV;
     v->c = &TQB_CLIPS[((clip % TQB_NCLIPS) + TQB_NCLIPS) % TQB_NCLIPS];
-    v->i = 0; v->pred = 0; v->idx = 0; v->frac = 0; v->s0 = 0; v->s1 = 0;
+    v->i = 0; v->pred = v->c->pred0; v->idx = v->c->idx0; v->frac = 0; v->s0 = 0; v->s1 = 0;
     v->rate = rate; v->gain = gain; v->radio = radio; v->wait = wait; v->amp = 1.f; v->gate = 1; v->note = -1;
     v->drift = 0; v->rc = 1.f; v->on = 1;
     return v;
@@ -315,6 +329,9 @@ void engine_note(int idx, int on) {
         k->note = idx; k->gate = 1; k->on = 1; k->f = mtof((float)m); k->stage = 0;
         if (k->amp < 0.01f) { k->ph = 0; k->ph2 = 0.37f; k->ph3 = 0.71f; k->mph = 0; }
         k->idx = 1.f; k->pan = (v & 1 ? .3f : -.3f) * (1.f + (v >> 1) * .3f);
+        if (T.patch == PATCH_PAD && k->amp < 0.01f && TQB_PAD.n) {
+            k->si = 0; k->spred = TQB_PAD.pred0; k->sidx = TQB_PAD.idx0; k->sfrac = 0; k->s0 = k->s1 = 0;
+        }
     } else {
         for (int i = 0; i < NKV; i++) if (K[i].gate && K[i].note == idx) K[i].gate = 0;
     }
@@ -638,6 +655,7 @@ void fw_audio(float *Lo, float *Ro, int n) {
             case 0: A = .16f; Dd = .4f; S = 1.f; Rr = T.release; break;            /* organ: a swell */
             case 1: A = .45f; Dd = .6f; S = .9f; Rr = T.release * 1.4f; break;     /* choir */
             case 2: A = .002f; Dd = 3.5f; S = 0.f; Rr = T.release * 2.f; break;    /* golden record: rings out */
+            case PATCH_PAD: A = .7f; Dd = 1.f; S = 1.f; Rr = T.release * 2.5f; break; /* van-allen chorus */
             default: A = .9f; Dd = 1.f; S = 1.f; Rr = T.release * 2.f; break;      /* nebula strings */
             }
             if (k->gate) {
@@ -671,6 +689,13 @@ void fw_audio(float *Lo, float *Ro, int n) {
                 k->idx *= dcoef(1.8f);
                 s = sin01(k->ph + sin01(k->mph) * k->idx * (.15f + .35f * T.tone)) * .5f
                   + sin01(k->ph2) * .2f * (.6f + .4f * vib) + sin01(k->ph3) * .07f * k->idx; break; }
+            case PATCH_PAD: {   /* VAN-ALLEN CHORUS: radiation-belt chorus waves (NASA EMFISIS), looped, pitched */
+                if (!TQB_PAD.n) break;
+                float x = k->s0 + (k->s1 - k->s0) * k->sfrac;
+                k->sfrac += CLIP_SR * k->f * (1.f / 261.63f) * (1.f + vib * .002f) * inv;   /* C4 plays it as recorded */
+                while (k->sfrac >= 1.f) { k->sfrac -= 1.f; k->s0 = k->s1; k->s1 = pad_decode(k); }
+                svf_out f = svf_run(&k->flt, x, svf_g(700.f + 5000.f * T.tone * T.tone, sr), .8f);
+                s = f.lp * 2.2f; break; }
             default: {  /* NEBULA STRINGS: three slow detuned saws */
                 float dt = k->f * inv;
                 k->ph += dt; if (k->ph >= 1) k->ph -= 1;
@@ -711,7 +736,7 @@ void fw_audio(float *Lo, float *Ro, int n) {
         ksL *= lvl[L_KEYS] * 0.55f; ksR *= lvl[L_KEYS] * 0.55f;
 
         /* ---- sends ---- */
-        rsend += dn * .55f + pd * .7f + pl * .45f + cm * .5f + ks * (T.patch == 2 ? .85f : .65f) + ig * .55f + lf * .6f + bites * .45f;
+        rsend += dn * .55f + pd * .7f + pl * .45f + cm * .5f + ks * (T.patch == 2 || T.patch == PATCH_PAD ? .85f : .65f) + ig * .55f + lf * .6f + bites * .45f;
         dsend += pl * .38f + ks * T.echo + cm * .2f + bites * .3f;
 
         /* echo: ping-pong, 3/16 */
