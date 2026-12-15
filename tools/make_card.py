@@ -123,21 +123,31 @@ def main():
     c.set_source_rgb(1, 1, 1); c.paint()
     font(c, "DM Sans", 9, True); txt(c, "Tranquility Bass flight card", 19.4, 14, (0, 0, 0))
     font(c, "DM Sans", 7.5)
-    txt(c, "Print at 100 % (actual size). Cut along the solid lines, fold on the dashed line with the print outside, "
+    txt(c, "Print at 100 % (actual size). Cut at the corner marks, fold where the dashed marks point, print outside, "
            "and glue the halves. 85.6 x 54 mm folded.", 19.4, 19, (0, 0, 0))
     ox = (210 - 2 * W) / 2
+    K = .92                                 # the content, scaled about each side's centre: room at the fold and edges
     for r in range(4):
-        y = 26 + r * (H + 12)
+        y = 28 + r * (H + 12)
         for k, side in enumerate((front, back)):
             c.save(); c.translate(ox + k * W, y)
-            c.save(); c.rectangle(0, 0, W, H); c.clip(); side(c); c.restore()
-            c.restore()
-        # cut: the strip's outline; fold: the middle
+            c.save(); c.rectangle(0, 0, W, H); c.clip()
+            c.translate(W / 2, H / 2); c.scale(K, K); c.translate(-W / 2, -H / 2); side(c)
+            c.restore(); c.restore()
+        # cut marks at the four corners, outside the card
         c.set_source_rgb(0, 0, 0); c.set_line_width(.2)
-        c.rectangle(ox, y, 2 * W, H); c.stroke()
-        c.set_dash([1.2, 1.0]); c.set_line_width(.25); c.set_source_rgb(.72, .25, 0)
-        c.move_to(ox + W, y - 3); c.line_to(ox + W, y + H + 3); c.stroke(); c.set_dash([])
-        font(c, "DM Sans", 5); txt(c, "fold", ox + W, y - 3.8, (.72, .25, 0), 1)
+        for x in (ox, ox + 2 * W):
+            for yy in (y, y + H):
+                dx = -1 if x == ox else 1; dy = -1 if yy == y else 1
+                c.move_to(x + dx * 1.5, yy); c.line_to(x + dx * 5.5, yy)
+                c.move_to(x, yy + dy * 1.5); c.line_to(x, yy + dy * 5.5)
+        c.stroke()
+        # fold marks, above and below the middle
+        c.set_source_rgb(.72, .25, 0); c.set_line_width(.25); c.set_dash([1.0, .8])
+        for a, b in ((y - 5.5, y - 1.5), (y + H + 1.5, y + H + 5.5)):
+            c.move_to(ox + W, a); c.line_to(ox + W, b)
+        c.stroke(); c.set_dash([])
+        font(c, "DM Sans", 5); txt(c, "fold", ox + W + 1.2, y - 3.0, (.72, .25, 0))
     c.show_page(); s.finish()
     old = os.path.join(OUT, "tranquility-bass-cards-a4.pdf")
     if os.path.exists(old):

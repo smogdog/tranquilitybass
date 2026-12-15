@@ -94,7 +94,7 @@ EMFISIS instrument on NASA's Van Allen Probes (University of Iowa). It loops as 
 
 ## Print
 
-- [Flight card](app/docs/print/tranquility-bass-card.pdf): four on an A4. Cut each strip out and fold it in the middle for a 85.6 x 54 mm card.
+- [Flight card](app/docs/print/tranquility-bass-card.pdf): four on an A4. Cut at the corner marks and fold in the middle for a 85.6 x 54 mm card.
 - [Print sheet](app/docs/print/tranquility-bass-print.pdf): panel skin, stickers, flight manual (A4, 1:1).
 - [Skin cut file](app/docs/print/tranquility-bass-skin-cut.svg) for a vinyl cutter or laser.
 
