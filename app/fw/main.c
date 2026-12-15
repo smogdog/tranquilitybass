@@ -27,7 +27,7 @@ void fw_init(float sr) {
     T.lvl[L_DRUMS] = .85f; T.lvl[L_BASS] = .7f; T.lvl[L_DRONE] = .5f; T.lvl[L_PADS] = .55f;
     T.lvl[L_PULSE] = .4f; T.lvl[L_COMMS] = .3f; T.lvl[L_KEYS] = .75f;
     T.space = .5f; T.space_size = .6f; T.drive = .2f;
-    T.patch = 0; T.octave = 0; T.lock = 1; T.tone = .55f; T.release = .6f; T.echo = .3f;
+    T.patch = 0; T.octave = 0; T.lock = 1; T.tone = .55f; T.release = 1.f; T.echo = .3f;
     T.pad_tone = .5f; T.page = PG_MISSION; T.boot = 90;
     T.master = 0.9f;
     key_tables();
@@ -86,6 +86,7 @@ void fw_input(int type, int id, int val) {
         if (id < 0 || id >= NKEYS) return;
         T.held[id] = val;
         if (T.page == PG_BEAT) { if (val) beat_key(id); return; }
+        if (!key_is_white(id)) { if (val) engine_bite(black_index(id), 0); return; }   /* upper keys: mission bites */
         engine_note(id, val);
         return;
     }

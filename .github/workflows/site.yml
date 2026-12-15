@@ -52,6 +52,8 @@ jobs:
           set +u; source "$RUNNER_TEMP/emsdk/emsdk_env.sh"; set -u
           ./build.sh --web --release "$V"
           python3 base/tools/make_site.py app "app/build/tqbass-$V.fwsc" "$V" app/build/site
+          # the build's id is TQBASS (file names); people read "Tranquility Bass"
+          find app/build/site -name '*.html' -exec sed -i 's/TQBASS/Tranquility Bass/g' {} +
       - uses: actions/upload-pages-artifact@v3
         with: { path: app/build/site }
       - id: deploy

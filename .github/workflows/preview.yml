@@ -7,7 +7,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y clang lld
       - name: Native test (levels, NaN, CPU)
-        run: cd test && gcc -O2 -fno-builtin -w -o harness harness.c ../app/fw/engine.c ../app/fw/main.c ../app/fw/ui.c -lm && ./harness 32
+        run: cd test && gcc -O2 -fno-builtin -w -o harness harness.c ../app/fw/engine.c ../app/fw/main.c ../app/fw/ui.c ../app/fw/clips_data.c -lm && ./harness 32
       - name: Build WebAssembly preview
         run: |
           cd web && ./build.sh

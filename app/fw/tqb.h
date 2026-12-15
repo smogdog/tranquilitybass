@@ -40,6 +40,10 @@
 #define key_sounding tqb_key_sounding
 #define in_scale     tqb_in_scale
 #define key_is_white tqb_key_is_white
+#define engine_bite  tqb_engine_bite
+#define n_bites      tqb_n_bites
+#define bite_name    tqb_bite_name
+#define bite_active  tqb_bite_active
 
 /* big buffers: the FM-1's .pool RAM region (fm1.toml o2_cflags -DTQB_DEVICE) */
 #if defined(TQB_DEVICE) && !defined(PLAT_HOST)
@@ -104,7 +108,8 @@ typedef struct {
     int boot;
     float bar_phase;               /* 0..1 position inside the bar, for animation */
     int last_quindar;
-    float master;                  /* MASTER pot */              /* frames since a quindar tone, for the lamp */
+    float master;                  /* MASTER pot */
+    int bite;                      /* last sound bite fired: the one CAPCOM VOX pitches */              /* frames since a quindar tone, for the lamp */
 } tqb_t;
 
 extern tqb_t T;
@@ -131,6 +136,10 @@ float kit_crunch(int k);
 int key_sounding(int idx);
 int in_scale(int semi);
 int key_is_white(int idx);
+void engine_bite(int i, int drift);
+int n_bites(void);
+const char *bite_name(int i);
+int bite_active(int i);
 
 /* the browser build has no libc: tiny replacements (web/build.sh -DTQB_FREESTANDING) */
 #if defined(TQB_FREESTANDING)

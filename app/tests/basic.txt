@@ -53,3 +53,18 @@ master 4096
 tap PLAY
 wait 300
 expect playing 0
+# the sound bites: an upper key on the KEYS page, then CAPCOM VOX pitched on a lower key
+tap EDIT
+key 1 down
+wait 50
+key 1 up
+wav bite.wav
+wait 2500
+wavstop
+expect peak_db_min -30
+turn K1 4
+wait 100
+key 7 down
+wait 600
+shot vox.png
+key 7 up

@@ -5,6 +5,7 @@
  * Events: IGNITE swell, LIFTOFF endless riser.
  * Keys: 6-voice playable synth with scale lock. FX: tempo echo, FDN reverb. */
 #include "tqb.h"
+#include "clips.h"
 
 tqb_t T;
 float g_sr = 48000.f;
@@ -93,8 +94,9 @@ static const kit_t KITS[] = {
     { "808 TR",  48, 140, .045f, .95f, 1.3f, .12f,  180, .09f, .19f, .75f, 1500, 1.00f, .045f, .34f, .16f, 105, 0.00f },
     { "DMX",     56, 210, .030f, .38f, 2.2f, .45f,  200, .07f, .24f, 1.0f, 2200, 1.15f, .035f, .22f, .20f, 120, 0.15f },
     { "SP12",    52, 170, .035f, .55f, 2.8f, .30f,  170, .10f, .26f, .95f, 1200, 0.92f, .050f, .28f, .18f, 95,  0.65f },
+    { "LINN",    60, 190, .028f, .42f, 1.9f, .35f,  210, .06f, .21f, .90f, 1800, 1.08f, .040f, .26f, .19f, 130, 0.08f },
 };
-int n_kits(void) { return 3; }
+int n_kits(void) { return 4; }
 const char *kit_name(int k) { return KITS[k].name; }
 
 /* ---- patterns: X accent, x on, g ghost, . off ---- */
@@ -115,11 +117,23 @@ static const pat_t PATS[] = {
     { "LUNAR", {
         "X.........x.....", "........X.......", "................", "x...x...x...x..x",
         "......x.........", "................", "................", "...x.......x...." } },
+    { "GOLDEN ERA", {
+        "X......x.xX.....", "....X.......X...", "................", "x.x.x.x.x.x.x.x.",
+        "..............x.", "................", "................", ".g.....g........" } },
+    { "PLANET FUNK", {
+        "X.....X...X.....", "................", "....X.......X...", "xxxxXxxxxxxxXxxx",
+        "................", "..........x..x..", "x..x..x...x..x..", "................" } },
+    { "SLOW JAM", {
+        "X.......x.X.....", "........X.......", "................", "x...x...x...x...",
+        "..x.......x.....", "................", "................", "....x.......x..." } },
+    { "BRONX BREAK", {
+        "X.X.....X.x.....", "....X..g....X.gx", "................", "x.x.x.x.x.x.x.x.",
+        "........x.......", "................", "................", "................" } },
     { "SILENT RUNNING", {
         "................", "................", "................", "................",
         "................", "................", "................", "................" } },
 };
-int n_patterns(void) { return 6; }
+int n_patterns(void) { return (int)(sizeof PATS / sizeof PATS[0]); }
 const char *pattern_name(int p) { return PATS[p].name; }
 void load_pattern(int p) {
     T.pattern = p;
@@ -131,8 +145,9 @@ void load_pattern(int p) {
 }
 
 /* ---- key patches ---- */
-static const char *PATCH[] = { "CAPCOM", "SATURN ORGAN", "TELEMETRY BELL", "NEBULA" };
-int n_patches(void) { return 4; }
+static const char *PATCH[] = { "SATURN ORGAN", "VOYAGER CHOIR", "GOLDEN RECORD", "NEBULA STRINGS", "CAPCOM VOX" };
+#define PATCH_VOX 4
+int n_patches(void) { return 5; }
 const char *patch_name(int p) { return PATCH[p]; }
 
 /* ====================================================================== */
@@ -152,9 +167,41 @@ static pls_t PLS[NPLS]; static int pls_rr;
 typedef struct { float f, ft, ph, ph2, amp, env, gate, glide; svf_t flt; int len; } bass_t;
 static bass_t B;
 
-typedef struct { int on, gate, note; float f, ph, ph2, mph, amp, env, stage, idx; svf_t flt; } key_t;
+typedef struct { int on, gate, note; float f, ph, ph2, ph3, mph, amp, env, stage, idx, pan; svf_t flt, f2, f3; } key_t;
 #define NKV 6
 static key_t K[NKV];
+static float kv_lfo;
+
+/* ---- sound bites: 8 kHz IMA ADPCM, decoded on the fly ---- */
+typedef struct { int on, gate, radio, wait, note, drift; const tqb_clip_t *c; uint32_t i; int pred, idx;
+                 float frac, rate, gain, amp, rc, s0, s1; } cv_t;
+#define NCV 4
+static cv_t CV[NCV]; static int cv_rr;
+static svf_t rad_hp, rad_lp, cln_lp;
+static const int16_t ADPCM_STEP[89] = { 7,8,9,10,11,12,13,14,16,17,19,21,23,25,28,31,34,37,41,45,50,55,60,66,73,80,88,97,
+    107,118,130,143,157,173,190,209,230,253,279,307,337,371,408,449,494,544,598,658,724,796,876,963,1060,1166,1282,1411,
+    1552,1707,1878,2066,2272,2499,2749,3024,3327,3660,4026,4428,4871,5358,5894,6484,7132,7845,8630,9493,10442,11487,12635,
+    13899,15289,16818,18500,20350,22385,24623,27086,29794,32767 };
+static const int8_t ADPCM_IDX[8] = { -1, -1, -1, -1, 2, 4, 6, 8 };
+static float cv_decode(cv_t *v) {
+    if (v->i >= v->c->n) return 0.f;
+    uint8_t b = v->c->data[v->i >> 1]; int code = (v->i & 1) ? b >> 4 : b & 15; v->i++;
+    int step = ADPCM_STEP[v->idx], d = step >> 3;
+    if (code & 4) d += step; if (code & 2) d += step >> 1; if (code & 1) d += step >> 2;
+    v->pred += (code & 8) ? -d : d;
+    if (v->pred > 32767) v->pred = 32767; if (v->pred < -32768) v->pred = -32768;
+    v->idx += ADPCM_IDX[code & 7]; if (v->idx < 0) v->idx = 0; if (v->idx > 88) v->idx = 88;
+    return v->pred * (1.f / 32768.f);
+}
+static cv_t *cv_start(int clip, float rate, float gain, int radio, int wait) {
+    if (TQB_NCLIPS <= 0) return 0;
+    cv_t *v = &CV[cv_rr]; cv_rr = (cv_rr + 1) % NCV;
+    v->c = &TQB_CLIPS[((clip % TQB_NCLIPS) + TQB_NCLIPS) % TQB_NCLIPS];
+    v->i = 0; v->pred = 0; v->idx = 0; v->frac = 0; v->s0 = 0; v->s1 = 0;
+    v->rate = rate; v->gain = gain; v->radio = radio; v->wait = wait; v->amp = 1.f; v->gate = 1; v->note = -1;
+    v->drift = 0; v->rc = 1.f; v->on = 1;
+    return v;
+}
 
 static float drone_ph[2], drone_lfo[6];
 static float comms_amp, comms_tgt, comms_fc, comms_fv; static svf_t comms_f; static int comms_hold;
@@ -226,7 +273,19 @@ static void bass_hit(int midi, float vel, int len_steps) {
 
 static void blip(float f, float sec, float vel) { blip_f = f; blip_amp = vel; blip_hold = (int)(sec * g_sr); blip_ac = dcoef(.008f); }
 
-void engine_ignite(void) { ign_stage = 1; }
+static float brm_env, brm_ph[3], brm_sub; static svf_t brm_f;
+void engine_ignite(void) { ign_stage = 1; brm_env = 1.f; }
+
+/* the upper keys: a mission transmission, quindar tone first */
+void engine_bite(int i, int drift) {
+    blip(2525.f, .2f, drift ? .3f : .5f); T.last_quindar = 0;
+    cv_t *v = cv_start(i, 1.f, drift ? .55f : 1.f, drift ? 2 : 1, (int)(0.24f * g_sr));
+    if (v) v->drift = drift;
+    if (!drift) T.bite = ((i % TQB_NCLIPS) + TQB_NCLIPS) % TQB_NCLIPS;
+}
+int n_bites(void) { return TQB_NCLIPS; }
+const char *bite_name(int i) { return TQB_NCLIPS ? TQB_CLIPS[((i % TQB_NCLIPS) + TQB_NCLIPS) % TQB_NCLIPS].name : ""; }
+int bite_active(int i) { for (int k = 0; k < NCV; k++) if (CV[k].on && CV[k].note < 0 && !CV[k].drift && CV[k].c == &TQB_CLIPS[i]) return 1; return 0; }
 
 void engine_reseed(void) {
     T.seed = T.seed * 1664525u + 1013904223u; G.s = T.seed | 1u;
@@ -242,6 +301,11 @@ static int lock_note(int m) {
 }
 void engine_note(int idx, int on) {
     int m = lock_note(53 + T.octave * 12 + idx);   /* key 0 = F3 */
+    if (T.patch == PATCH_VOX) {                    /* the last bite, pitched across the keys */
+        if (on) { cv_t *v = cv_start(T.bite, exp2_f((m - 60) / 12.f), .9f, 0, 0); if (v) v->note = idx; }
+        else for (int i = 0; i < NCV; i++) if (CV[i].on && CV[i].note == idx) CV[i].gate = 0;
+        return;
+    }
     if (on) {
         int v = -1;
         for (int i = 0; i < NKV; i++) if (!K[i].gate && K[i].amp < 0.0005f) { v = i; break; }
@@ -249,8 +313,8 @@ void engine_note(int idx, int on) {
         if (v < 0) v = 0;
         key_t *k = &K[v];
         k->note = idx; k->gate = 1; k->on = 1; k->f = mtof((float)m); k->stage = 0;
-        if (k->amp < 0.01f) { k->ph = 0; k->ph2 = 0.37f; k->mph = 0; }
-        k->idx = 1.f;
+        if (k->amp < 0.01f) { k->ph = 0; k->ph2 = 0.37f; k->ph3 = 0.71f; k->mph = 0; }
+        k->idx = 1.f; k->pan = (v & 1 ? .3f : -.3f) * (1.f + (v >> 1) * .3f);
     } else {
         for (int i = 0; i < NKV; i++) if (K[i].gate && K[i].note == idx) K[i].gate = 0;
     }
@@ -280,7 +344,7 @@ static void on_step(int s) {
     /* --- drums --- */
     int kick_now = 0;
     if (T.playing) {
-        int fill = T.fill_held || (bar_in_phrase == 7 && T.evolve > 0.3f && T.pattern != 5);
+        int fill = T.fill_held || (bar_in_phrase == 7 && T.evolve > 0.3f && T.pattern != n_patterns() - 1);
         for (int v = 0; v < D_N; v++) {
             int st = T.pat[v][s];
             float vel = st == 2 ? 1.f : st == 1 ? .72f : st == 3 ? .33f : 0.f;
@@ -312,6 +376,9 @@ static void on_step(int s) {
             pulse_hit(m, (s % 4 == 0 ? .7f : .45f) * (.8f + .2f * rng_f(&G)));
         }
     }
+    /* --- a transmission drifts in through the comms --- */
+    if (s == 0 && bar_in_phrase == 4 && rng_f(&G) < T.lvl[L_COMMS] * (0.3f + 0.6f * T.evolve))
+        engine_bite((int)(rng_f(&G) * 64), 1);
     /* --- telemetry blips --- */
     if (rng_f(&G) < 0.03f + 0.06f * T.evolve) blip(1200.f + 2400.f * rng_f(&G), .03f + .03f * rng_f(&G), .2f);
 }
@@ -532,7 +599,17 @@ void fw_audio(float *Lo, float *Ro, int n) {
             svf_out o = svf_run(&ign_f, s + rng_b(&R) * .4f, svf_g(60.f + 2600.f * e * e, sr), .7f);
             ig = tanh_f(o.lp * 1.5f) * e * 0.38f + op_lp(&ign_r, rng_b(&R), 0.01f) * e * 0.9f;
         }
-        T.ignite_env = ign_env;
+        if (brm_env > 1e-4f) {                       /* the hit at ignition: low brass, a sub boom */
+            float f = mtof(24.f + T.key + 12.f);
+            static const float BR[3] = { 1.f, 2.f, 1.4983f };
+            float s = 0;
+            for (int v = 0; v < 3; v++) { brm_ph[v] += f * BR[v] * inv; if (brm_ph[v] >= 1) brm_ph[v] -= 1; s += saw_blep(brm_ph[v], f * BR[v] * inv); }
+            float e = brm_env; brm_env *= dcoef(1.4f);
+            svf_out o = svf_run(&brm_f, s, svf_g(120.f + 1700.f * e * e, sr), .5f);
+            brm_sub += f * .5f * inv; if (brm_sub >= 1) brm_sub -= 1;
+            ig += tanh_f(o.lp * 2.2f) * e * .42f + sin01(brm_sub) * e * e * .55f;
+        }
+        T.ignite_env = ign_env > brm_env ? ign_env : brm_env;
 
         /* ---- liftoff: endless shepard riser ---- */
         float lf = 0;
@@ -551,50 +628,91 @@ void fw_audio(float *Lo, float *Ro, int n) {
         T.liftoff_amt = lift_amt;
 
         /* ---- keys ---- */
-        float ks = 0;
+        float ksL = 0, ksR = 0;
+        kv_lfo += 5.1f * inv; if (kv_lfo >= 1) kv_lfo -= 1;
+        float vib = sin01(kv_lfo);
         for (int v = 0; v < NKV; v++) {
             key_t *k = &K[v]; if (!k->gate && k->amp < 1e-5f) continue;
             float A, Dd, S, Rr;
             switch (T.patch) {
-            case 0: A = .004f; Dd = .35f; S = .55f; Rr = T.release; break;
-            case 1: A = .015f; Dd = .2f; S = 1.f; Rr = T.release * .6f; break;
-            case 2: A = .002f; Dd = 1.4f; S = 0.f; Rr = T.release; break;
-            default: A = .7f; Dd = 1.f; S = 1.f; Rr = T.release * 1.8f; break;
+            case 0: A = .16f; Dd = .4f; S = 1.f; Rr = T.release; break;            /* organ: a swell */
+            case 1: A = .45f; Dd = .6f; S = .9f; Rr = T.release * 1.4f; break;     /* choir */
+            case 2: A = .002f; Dd = 3.5f; S = 0.f; Rr = T.release * 2.f; break;    /* golden record: rings out */
+            default: A = .9f; Dd = 1.f; S = 1.f; Rr = T.release * 2.f; break;      /* nebula strings */
             }
             if (k->gate) {
                 if (k->stage == 0) { k->amp += inv / A; if (k->amp >= 1) { k->amp = 1; k->stage = 1; } }
                 else k->amp += (S - k->amp) * (inv / Dd) * 3.f;
             } else k->amp *= dcoef(Rr * .4f);
-            float dt = k->f * inv, s = 0;
-            k->ph += dt; if (k->ph >= 1) k->ph -= 1;
+            float s = 0;
             switch (T.patch) {
-            case 0: {
-                k->ph2 += dt * 1.006f; if (k->ph2 >= 1) k->ph2 -= 1;
-                float o = saw_blep(k->ph, dt) + .6f * (k->ph2 < .5f ? 1.f : -1.f);
-                svf_out f = svf_run(&k->flt, o, svf_g(key_cut * (0.5f + k->amp), sr), .6f);
-                s = f.lp * .5f; break; }
-            case 1: {
-                static const float H[5] = { 1, 2, 3, 4, 8 }, HA[5] = { 1, .7f, .45f, .3f, .2f };
-                for (int h = 0; h < 5; h++) s += sin01(k->ph * H[h]) * HA[h] * (h > 1 ? T.tone + .2f : 1.f);
-                s *= .3f; break; }
-            case 2: {
+            case 0: {   /* SATURN ORGAN: sub, drawbars, a slow leslie */
+                float dt = k->f * (1.f + vib * .0018f) * inv;
+                k->ph += dt * .5f; if (k->ph >= 1) k->ph -= 1;          /* ph runs at the sub-octave */
+                static const float H[7] = { 1, 2, 4, 6, 8, 12, 16 }, HA[7] = { .45f, 1, .75f, .4f, .3f, .18f, .12f };
+                for (int h = 0; h < 7; h++) s += sin01(k->ph * H[h]) * HA[h] * (h > 2 ? .3f + T.tone : 1.f);
+                s *= .2f * (1.f - .08f * (.5f + .5f * vib)); break; }
+            case 1: {   /* VOYAGER CHOIR: three saws through vowel formants */
+                float dt = k->f * (1.f + vib * .004f) * inv;
+                k->ph += dt; if (k->ph >= 1) k->ph -= 1;
+                k->ph2 += dt * 1.0047f; if (k->ph2 >= 1) k->ph2 -= 1;
+                k->ph3 += dt * .9953f; if (k->ph3 >= 1) k->ph3 -= 1;
+                float o = saw_blep(k->ph, dt) + saw_blep(k->ph2, dt) + saw_blep(k->ph3, dt);
+                svf_out f1 = svf_run(&k->flt, o, svf_g(600.f + 250.f * T.tone, sr), .22f);
+                svf_out f2 = svf_run(&k->f2, o, svf_g(1050.f + 300.f * T.tone, sr), .25f);
+                svf_out f3 = svf_run(&k->f3, o, svf_g(2500.f, sr), .3f);
+                s = (f1.bp + f2.bp * .7f + f3.bp * .25f) * .16f; break; }
+            case 2: {   /* GOLDEN RECORD: glass bell with a shimmer an octave up */
+                float dt = k->f * inv;
+                k->ph += dt; if (k->ph >= 1) k->ph -= 1;
                 k->mph += dt * 3.5f; if (k->mph >= 1) k->mph -= 1;
-                k->idx *= dcoef(.5f);
-                s = sin01(k->ph + sin01(k->mph) * k->idx * (0.2f + 0.6f * T.tone)) * .65f; break; }
-            default: {
-                k->ph2 += dt * 1.007f; if (k->ph2 >= 1) k->ph2 -= 1;
-                float o = saw_blep(k->ph, dt) + saw_blep(k->ph2, dt);
-                svf_out f = svf_run(&k->flt, o, svf_g(key_cut * .6f, sr), 1.f);
-                s = f.lp * .35f; break; }
+                k->ph2 += dt * 2.003f; if (k->ph2 >= 1) k->ph2 -= 1;
+                k->ph3 += dt * 4.011f; if (k->ph3 >= 1) k->ph3 -= 1;
+                k->idx *= dcoef(1.8f);
+                s = sin01(k->ph + sin01(k->mph) * k->idx * (.15f + .35f * T.tone)) * .5f
+                  + sin01(k->ph2) * .2f * (.6f + .4f * vib) + sin01(k->ph3) * .07f * k->idx; break; }
+            default: {  /* NEBULA STRINGS: three slow detuned saws */
+                float dt = k->f * inv;
+                k->ph += dt; if (k->ph >= 1) k->ph -= 1;
+                k->ph2 += dt * 1.0052f; if (k->ph2 >= 1) k->ph2 -= 1;
+                k->ph3 += dt * .9948f; if (k->ph3 >= 1) k->ph3 -= 1;
+                float o = saw_blep(k->ph, dt) + saw_blep(k->ph2, dt) + saw_blep(k->ph3, dt);
+                svf_out f = svf_run(&k->flt, o, svf_g(key_cut * .45f * (.85f + .15f * vib), sr), .9f);
+                s = f.lp * .22f; break; }
             }
-            ks += s * k->amp;
+            s *= k->amp;
+            ksL += s * (1.f - k->pan); ksR += s * (1.f + k->pan);
             if (!k->gate && k->amp < 1e-5f) k->on = 0;
         }
-        ks *= lvl[L_KEYS] * 0.5f;
+        /* sound bites */
+        float bR = 0, bC = 0;
+        for (int v = 0; v < NCV; v++) {
+            cv_t *c = &CV[v]; if (!c->on) continue;
+            if (c->wait > 0) { c->wait--; continue; }
+            float x = c->s0 + (c->s1 - c->s0) * c->frac;
+            c->frac += c->rate * CLIP_SR * inv;
+            while (c->frac >= 1.f) { c->frac -= 1.f; c->s0 = c->s1; c->s1 = cv_decode(c); }
+            if (!c->gate) c->amp *= dcoef(.25f);
+            x *= c->gain * c->amp;
+            if (c->radio) bR += x * (c->radio == 2 ? .7f : 1.f); else bC += x;
+            if (c->i >= c->c->n && c->frac < c->rate && c->s1 == 0.f) {
+                c->on = 0; if (c->radio == 1) { blip(2475.f, .18f, .4f); T.last_quindar = 0; }
+            } else if (c->amp < 1e-4f) c->on = 0;
+        }
+        float bites = 0;
+        if (bR != 0.f || bC != 0.f) {
+            svf_out h = svf_run(&rad_hp, bR, svf_g(380.f, sr), .9f);
+            svf_out l = svf_run(&rad_lp, h.hp, svf_g(2700.f, sr), .8f);
+            float r = tanh_f(l.lp * 2.4f) * .55f + rng_b(&R) * absf(l.lp) * .08f;   /* a radio link: narrow, driven, a bit dirty */
+            svf_out cl = svf_run(&cln_lp, bC, svf_g(3600.f, sr), .7f);
+            bites = (r + cl.lp * .9f) * (0.4f + 0.6f * lvl[L_KEYS]);
+        }
+        float ks = (ksL + ksR) * .5f * lvl[L_KEYS] * 0.55f;
+        ksL *= lvl[L_KEYS] * 0.55f; ksR *= lvl[L_KEYS] * 0.55f;
 
         /* ---- sends ---- */
-        rsend += dn * .55f + pd * .7f + pl * .45f + cm * .5f + ks * (T.patch == 0 ? .3f : .55f) + ig * .55f + lf * .6f;
-        dsend += pl * .38f + ks * T.echo + cm * .2f;
+        rsend += dn * .55f + pd * .7f + pl * .45f + cm * .5f + ks * (T.patch == 2 ? .85f : .65f) + ig * .55f + lf * .6f + bites * .45f;
+        dsend += pl * .38f + ks * T.echo + cm * .2f + bites * .3f;
 
         /* echo: ping-pong, 3/16 */
         int dl = (int)dly_len, rd = dly_w - dl; if (rd < 0) rd += DLY_MAX;
@@ -619,9 +737,9 @@ void fw_audio(float *Lo, float *Ro, int n) {
         float rvL = (o[0] + o[2]) * 0.5f, rvR = (o[1] + o[3]) * 0.5f;
 
         /* ---- mix ---- */
-        float dry = dr + bs + dn + pd + pl + cm + ks + ig + lf;
+        float dry = dr + bs + dn + pd + pl + cm + ig + lf + bites;
         float wet = T.space * 1.3f;
-        float mL = dry + rvL * wet + eL * .8f, mR = dry + rvR * wet + eR * .8f;
+        float mL = dry + ksL + rvL * wet + eL * .8f, mR = dry + ksR + rvR * wet + eR * .8f;
         /* tiny stereo spread on the ambient */
         mL += pd * .15f - pl * .1f; mR -= pd * .15f - pl * .1f;
         Lo[i] = tanh_f(mL * drv * 0.62f) * 0.9f * vol;
@@ -635,7 +753,7 @@ void fw_audio(float *Lo, float *Ro, int n) {
         a = absf(pd); if (a > peak[L_PADS]) peak[L_PADS] = a;
         a = absf(pl); if (a > peak[L_PULSE]) peak[L_PULSE] = a;
         a = absf(cm); if (a > peak[L_COMMS]) peak[L_COMMS] = a;
-        a = absf(ks); if (a > peak[L_KEYS]) peak[L_KEYS] = a;
+        a = absf(ks) + absf(bites); if (a > peak[L_KEYS]) peak[L_KEYS] = a;
         if ((i & 3) == 0) { T.scope[T.scope_w] = (Lo[i] + Ro[i]) * 0.5f; if (++T.scope_w >= SCR) T.scope_w = 0; }
     }
     for (int l = 0; l < L_N; l++) { float p = minf(peak[l] * 2.2f, 1.f); T.meter[l] = p > T.meter[l] ? p : T.meter[l] * 0.92f; }

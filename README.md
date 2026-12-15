@@ -1,7 +1,7 @@
 # Tranquility Bass — firmware for the M-VAVE FM-1
 
 80s boom-bap drum machine + generative space ambient + playable keys.
-Version 0.3.0: runs on fm1-base (host simulator tested); first hardware builds.
+Version 0.4.0: runs on the FM-1. Sound bites, new key sounds, bigger screens.
 
 ## What's in here
 
@@ -80,3 +80,10 @@ CC0 1.0 (public domain), see LICENSE. The hardware layer we'll build on, felucca
 ## Try it
 
 Browser preview: every push builds `web/index.html` (Actions → browser-preview → artifact). Open it in Chrome and press POWER ON.
+
+## Sound bites
+
+The 11 upper keys fire mission transmissions (quindar tone, radio voice). CAPCOM VOX (KEYS page, patch 5) plays the
+last one pitched across the lower keys, and the COMMS layer lets them drift in by themselves. To change them, put
+WAV/MP3 files in `clips/` (sorted by name, "03 eagle has landed.mp3" shows as EAGLE HAS LANDED) and run
+`python3 tools/make_clips.py`. It writes `app/fw/clips_data.c`. NASA's mission audio is public domain.

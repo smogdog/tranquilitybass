@@ -3,8 +3,8 @@ name = "TQBASS"                  # names the build's files: app/build/tqbass.fws
 id_prefix = "FM-1_1969"          # package identity: dev FM-1_196900, releases FM-1_1969XXYYZZ
 usb_manufacturer = "smogdog"
 usb_product = "TRANQUILITY BASS"
-o2 = ["fw/engine.c", "fw/main.c", "fw/ui.c"]   # the firmware, compiled apart at -O2
-os = ["fw/ui.c", "fw/main.c"]                  # off the audio path: smaller
+o2 = ["fw/engine.c", "fw/main.c", "fw/ui.c", "fw/clips_data.c"]   # the firmware, compiled apart at -O2
+os = ["fw/ui.c", "fw/main.c", "fw/clips_data.c"]   # off the audio path: smaller
 o2_cflags = ["-DTQB_DEVICE"]
 # the site and firmware.json
 tagline = "80s boom-bap beats under a generative space score"

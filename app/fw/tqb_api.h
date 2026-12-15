@@ -4,7 +4,7 @@
 #define TQB_API_H
 #include <stdint.h>
 
-#define TQB_VERSION "0.3.0"
+#define TQB_VERSION "0.4.0"
 
 enum { TQ_IN_KEY = 0, TQ_IN_BTN = 1, TQ_IN_ENC = 2, TQ_IN_POT = 3 };   /* POT: MASTER volume, 0..1000 */
 /* encoders -> FM-1 panel: KNOB1-4, SELECT, PRESETS, ALGORITHM */
