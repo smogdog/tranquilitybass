@@ -42,67 +42,82 @@ def btn(c, x, y, w, h, top, sub, col=OR):
     font(c, "DM Sans", 3.2); txt(c, sub, x + w / 2, y + h - .8, GREY, 1)
 
 
-def front(c):
-    """the side that matters: the screen, the buttons, the three things to remember"""
-    ground(c)
-    pix(c, "TRANQUILITY BASS", 4, 3.6, .3, OR)
-    pix(c, "FLIGHT CARD", W - 4, 3.6, .3, DIM, 2)
-    screen(c, "mission", 4.5, 9.5, 29)
-    # the button block, laid out as on the panel
-    BTN = [("ORBIT", "FX"), ("SHIFT", "SEL"), ("IGNITE", "ENV"), ("LIFTOFF", "LFO"), ("KEYS", "EDIT"), ("MIX", "GLO"),
-           ("MISSION", "HOME"), ("SAVE", "SAVE"), ("RESEED", "ARP"), ("BEAT", "SEQ"), ("PLAY", "PLAY"), ("FILL", "REC")]
-    bx, by, bw, bh, g = 38.5, 9.5, 7.0, 6.4, .9
-    for i, (t, sub) in enumerate(BTN):
-        btn(c, bx + (i % 6) * (bw + g), by + (i // 6) * (bh + g), bw, bh, t, sub, GR if t == "PLAY" else (WH if LIGHT else OR))
-    # knobs
-    y = by + 2 * (bh + g) + 2.3
-    for i, (t, sub) in enumerate([("DIAL", "SELECT"), ("TEMPO", "PRESETS"), ("SPACE", "ALGO")]):
-        x = bx + i * 15.6
-        c.new_path(); c.set_source_rgb(0, 0, 0) if LIGHT else c.set_source_rgb(*DD); c.arc(x + 2.2, y + 2.2, 2.2, 0, 6.2832); c.fill()
-        c.new_path(); c.set_source_rgb(1, .54, .12); c.set_line_width(.35); c.move_to(x + 2.2, y + 1.0); c.line_to(x + 2.2, y + .2); c.stroke()
-        pix(c, t, x + 5.4, y + .5, .17, OR)
-        font(c, "DM Sans", 3.2); txt(c, sub, x + 5.4, y + 4.1, GREY)
-    # the three rules
-    y += 7.6
-    rules = [("UPPER KEYS", "mission transmissions"), ("LOWER KEYS", "play, or the 16 steps on BEAT"),
-             ("KNOB 1-4", "follow the screen's page")]
-    for i, (a, b) in enumerate(rules):
-        pix(c, a, bx, y + i * 3.6, .17, HI)
-        font(c, "DM Sans", 4.6); txt(c, b, bx + 13.2, y + i * 3.6 + 1.2, WH)
-    font(c, "DM Sans", 3.4); txt(c, "PLAY brings the beat in · SAVE keeps everything · SEL + SAVE restores a pattern",
-                                 W / 2, H - 3.0, DIM, 1)
+# readable: nothing under 6 pt; size and weight carry the hierarchy, no grey
+K_ = (0, 0, 0); OR_ = (.72, .25, 0); G_ = (0, 0, 0); GR_ = (0, .45, .15)
 
+def head(c, s, x, y):  pix(c, s, x, y, .36, OR_)
+
+def patch(c, cx, cy, r):
+    """an original mission patch: the moon, an orbit, a lander, stars"""
+    import math
+    c.new_path(); c.arc(cx, cy, r, 0, 6.2832); c.set_source_rgb(*K_); c.fill()
+    c.new_path(); c.arc(cx, cy, r - .45, 0, 6.2832); c.set_source_rgb(1, 1, 1); c.set_line_width(.18); c.stroke()
+    c.new_path(); c.arc(cx + .9, cy + .9, r * .48, 0, 6.2832); c.set_source_rgb(1, .54, .12); c.fill()
+    c.set_source_rgb(.72, .25, 0)
+    for dx, dy, rr in ((.3, .5, .32), (1.6, 1.5, .22), (1.4, .1, .15)):
+        c.new_path(); c.arc(cx + dx, cy + dy, rr, 0, 6.2832); c.fill()
+    c.save(); c.translate(cx, cy); c.rotate(-.42); c.scale(1, .38)
+    c.new_path(); c.arc(0, 0, r * .78, 0, 6.2832); c.restore()
+    c.set_source_rgb(1, 1, 1); c.set_line_width(.16); c.stroke()
+    c.set_source_rgb(1, 1, 1)
+    for a, d in ((-2.4, .62), (-1.9, .8), (2.9, .7), (-.9, .72)):
+        c.rectangle(cx + math.cos(a) * r * d - .12, cy + math.sin(a) * r * d - .12, .24, .24)
+    c.fill()
+    c.set_source_rgb(.22, 1, .35); c.rectangle(cx - r * .62, cy - r * .02, .5, .5); c.fill()   # the lander
+
+def front(c):
+    pix(c, "TRANQUILITY BASS", 4, 3.4, .42, K_)
+    patch(c, W - 7.2, 5.2, 3.4)
+    screen(c, "mission", 4.6, 10.4, 25)
+    # the buttons, as two columns: the panel's top row, then its bottom row
+    rows = [[("FX", "ORBIT"), ("SEL", "SHIFT"), ("ENV", "IGNITE"), ("LFO", "LIFTOFF"), ("EDIT", "KEYS"), ("GLO", "MIX")],
+            [("HOME", "MISSION"), ("SAVE", "SAVE"), ("ARP", "RESEED"), ("SEQ", "BEAT"), ("PLAY", "PLAY"), ("REC", "FILL")]]
+    for col, items in enumerate(rows):
+        x = 34.5 + col * 25.5
+        for i, (panel, fn) in enumerate(items):
+            y = 12.6 + i * 4.35
+            font(c, "DM Sans", 6.6); txt(c, panel, x, y, K_)
+            font(c, "DM Sans", 7.5, True); txt(c, fn, x + 8.6, y, GR_ if fn == "PLAY" else K_)
+    # the knobs
+    font(c, "DM Sans", 6.2)
+    y = 40.6
+    for i, (panel, fn) in enumerate([("PRESETS", "tempo"), ("ALGO", "space"), ("SELECT", "page dial")]):
+        x = 4 + i * 27
+        txt(c, panel, x, y, K_); font(c, "DM Sans", 7, True); txt(c, fn, x + (12.4 if i < 2 else 10.6), y, OR_); font(c, "DM Sans", 6.2)
+    font(c, "DM Sans", 6.5)
+    txt(c, "Upper keys: transmissions · lower keys: play / steps", 4, 46.0, K_)
+    txt(c, "KNOB1-4 follow the page on screen · SAVE keeps all", 4, 50.3, K_)
+    font(c, "DM Sans", 6); txt(c, "FW 0.7", W - 4, 50.3, OR_, 2)
 
 def back(c):
-    """the details: pages, beats, the eleven transmissions"""
-    ground(c)
-    pix(c, "PAGES", 4, 3.6, .25, OR)
-    pages = [("HOME", "MISSION", "key · scale · evolve · pace"), ("SEQ", "BEAT", "voice · kit · swing · crunch"),
-             ("FX", "ORBIT", "drone · pads · pulse · comms"), ("EDIT", "KEYS", "sound · tone · release · echo"),
-             ("GLO", "MIX", "drums · bass · keys · drive")]
-    for i, (k, p, d) in enumerate(pages):
-        y = 7.6 + i * 3.5
-        font(c, "DM Sans", 3.4); txt(c, k, 4, y + 1.2, GREY)
-        pix(c, p, 10.5, y - .2, .17, OR)
-        font(c, "DM Sans", 4.3); txt(c, d, 21.5, y + 1.2, WH)
-    pix(c, "BEAT", 4, 26.5, .25, OR)
-    font(c, "DM Sans", 4.3)
-    for i, t in enumerate(["Lower keys = steps: on, accent, off", "OP1-GLO pick the drum · MONO clears",
-                           "POLY / last key: patterns · hold REC: fill"]):
-        txt(c, t, 4, 31.6 + i * 3.3, WH)
-    pix(c, "SEL +", 4, 42.4, .25, OR)
-    font(c, "DM Sans", 4.3)
-    txt(c, "PLAY: reset clock · ARP: mutate beat", 4, 47.4, WH)
-    txt(c, "SAVE: restore pattern · PRESETS: fine tempo", 4, 50.6, WH)
-    screen(c, "beat", 60.6, 4.3, 21)
-    pix(c, "TRANSMISSIONS", 49.5, 29.0, .2, OR)
-    TX = [("OP1", "COUNTDOWN"), ("OP2", "EAGLE LANDED"), ("OP3", "TRANQUILITY"), ("OP4", "SMALL STEP"),
-          ("OP5", "TURN BLUE"), ("OP6", "GODSPEED"), ("PIT", "ZERO G"), ("GLO", "ALL WEATHER"),
-          ("MONO", "HOUSTON"), ("POLY", "SPUTNIK"), ("LAST", "MORSE")]
-    for i, (k, n) in enumerate(TX):
-        x, y = 49.5 + (i // 6) * 18.5, 32.8 + (i % 6) * 3.3
-        font(c, "DM Sans", 3.2); txt(c, k, x, y + 1.3, GREY)
-        pix(c, n, x + 5.2, y, .15, HI)
+    head(c, "PAGES", 4, 3.6)
+    pages = [("MISSION", "key scale evolve pace"), ("BEAT", "voice kit swing crunch"),
+             ("ORBIT", "drone pads pulse comms"), ("KEYS", "sound tone release echo"), ("MIX", "drums bass keys drive")]
+    for i, (p, d) in enumerate(pages):
+        y = 11.6 + i * 4.0
+        font(c, "DM Sans", 7, True); txt(c, p, 4, y, OR_)
+        font(c, "DM Sans", 6.5); txt(c, d, 17.5, y, K_)
+    head(c, "BEAT", 4, 32.2)
+    font(c, "DM Sans", 6.5)
+    txt(c, "Lower keys = steps (on, accent, off)", 4, 39.4, K_)
+    txt(c, "OP1-GLO: drum · REC: fill", 4, 43.4, K_)
+    txt(c, "SEL+SAVE: restore · SEL+ARP: mutate", 4, 47.4, K_)
+    font(c, "DM Sans", 6); txt(c, "smogdog.github.io/tranquilitybass", 4, 51.4, OR_)
+    head(c, "MISSION", 52, 3.6)
+    # "TQB" in Morse, under the heading
+    c.set_source_rgb(*OR_); x = 52
+    for sym in "-  --.-  -...":
+        if sym == "-": c.rectangle(x, 7.8, 1.3, .35); x += 1.8
+        elif sym == ".": c.rectangle(x, 7.8, .35, .35); x += .85
+        else: x += .6
+    c.fill()
+    TX = ["Countdown", "Eagle landed", "Tranquility", "Small step", "Turn blue", "Godspeed", "Zero G", "All weather",
+          "Houston", "Sputnik", "Morse"]
+    keys = ["OP1", "OP2", "OP3", "OP4", "OP5", "OP6", "PIT", "GLO", "MONO", "POLY", "last"]
+    for i, (k, t) in enumerate(zip(keys, TX)):
+        y = 11.0 + i * 3.75
+        font(c, "DM Sans", 6.2); txt(c, k, 52, y, K_)
+        font(c, "DM Sans", 6.8); txt(c, t, 61.5, y, K_)
 
 
 def crop(c):
@@ -126,7 +141,7 @@ def main():
     txt(c, "Print at 100 % (actual size). Cut at the corner marks, fold where the dashed marks point, print outside, "
            "and glue the halves. 85.6 x 54 mm folded.", 19.4, 19, (0, 0, 0))
     ox = (210 - 2 * W) / 2
-    K = .92                                 # the content, scaled about each side's centre: room at the fold and edges
+    K = .93                                 # the content, scaled about each side's centre: room at the fold and edges
     for r in range(4):
         y = 28 + r * (H + 12)
         for k, side in enumerate((front, back)):
