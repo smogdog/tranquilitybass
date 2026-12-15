@@ -115,7 +115,8 @@ typedef struct {
     int last_quindar;
     float master;                  /* MASTER pot */
     int bite;                      /* last sound bite fired: the one CAPCOM VOX pitches */
-    int save_req;                  /* SAVE pressed: the board layer writes fw_save_blob to flash */              /* frames since a quindar tone, for the lamp */
+    int save_req;
+    int load, voices;              /* the audio load (board), key voices allowed */                  /* SAVE pressed: the board layer writes fw_save_blob to flash */              /* frames since a quindar tone, for the lamp */
 } tqb_t;
 
 extern tqb_t T;

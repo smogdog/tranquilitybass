@@ -26,11 +26,19 @@ static inline float exp2_f(float x) {
 }
 static inline float mtof(float m) { return 440.f * exp2_f((m - 69.f) / 12.f); }
 
+/* 1/x without a divide: the FM-1's FPU divides slowly, and filters need one every sample */
+static inline float rcpf(float x) {
+    union { float f; int32_t i; } u; u.f = x; u.i = 0x7EF311C3 - u.i;
+    float r = u.f;
+    r = r * (2.f - x * r); r = r * (2.f - x * r); r = r * (2.f - x * r);
+    return r;
+}
+
 /* soft clip */
 static inline float tanh_f(float x) {
     if (x > 3.f) return 1.f;
     if (x < -3.f) return -1.f;
-    float x2 = x * x; return x * (27.f + x2) / (27.f + 9.f * x2);
+    float x2 = x * x; return x * (27.f + x2) * rcpf(27.f + 9.f * x2);
 }
 
 /* sine from a table (phase 0..1) */
@@ -62,7 +70,7 @@ typedef struct { float ic1, ic2; } svf_t;
 typedef struct { float lp, bp, hp; } svf_out;
 static inline svf_out svf_run(svf_t *s, float x, float g, float k) {
     /* g = tan(pi*fc/sr) approx, k = 1/Q */
-    float a1 = 1.f / (1.f + g * (g + k));
+    float a1 = rcpf(1.f + g * (g + k));
     float v3 = x - s->ic2;
     float v1 = a1 * s->ic1 + g * a1 * v3;
     float v2 = s->ic2 + g * v1;

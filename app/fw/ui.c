@@ -343,7 +343,8 @@ static void draw_mix(knob_t *kn) {
         rect(x + 19, y + 20 + h - lv, 9, lv, C_D);
         rect(x + 17, y + 18 + h - lv, 13, 4, C_O);
     }
-    p = put_s(b, "SPACE "); p = put_i(p, (int)(T.space * 100 + .5f), 0); p = put_s(p, "%  SIZE "); pct(p, T.space_size);
+    p = put_s(b, "SPACE "); p = put_i(p, (int)(T.space * 100 + .5f), 0); p = put_s(p, "%  SIZE "); pct(p, T.space_size); p += slen(p);
+    if (T.load > 0) { p = put_s(p, "  CPU "); p = put_i(p, T.load, 0); p = put_s(p, "%"); }
     text(b, 120, 193, C_G, 1, 1);
     kn[0].k = "DRUMS"; pct(kn[0].v, T.lvl[L_DRUMS]);
     kn[1].k = "BASS"; pct(kn[1].v, T.lvl[L_BASS]);

@@ -13,6 +13,7 @@ firmware back.
 - [Try it in the browser](emu/). It runs the same code as the FM-1.
 - [Install](install/) it from Chrome or Edge, with the FM-1 connected by USB.
 - [The print sheet](tranquility-bass-print.pdf): a panel skin and stickers at 1:1, and the flight manual. The skin's [cut lines](tranquility-bass-skin-cut.svg) are there for a vinyl cutter or a laser.
+- [The flight card](tranquility-bass-card.pdf), credit-card size and double-sided. There's also an [A4 sheet of ten](tranquility-bass-cards-a4.pdf) for double-sided printing, flipped on the long edge.
 - [Download {{PKG}}](firmware/{{PKG}}) for the command-line installer: `python3 tools/fm1_install.py {{PKG}}`.
 - The [Source](https://github.com/smogdog/tranquilitybass) is CC0 (public domain). It's built on fm1-base by Charles
   Vestal and felucca-bsp, which come from Felucca by Leo Kuroshita, Hügelton Instruments.

@@ -55,7 +55,7 @@ jobs:
           # the build's id is TQBASS (file names); people read "Tranquility Bass"
           find app/build/site -name '*.html' -exec sed -i 's/TQBASS/Tranquility Bass/g' {} +
           # the print sheet (stickers, skin, flight manual) and the skin's cut file
-          cp app/docs/print/tranquility-bass-print.pdf app/docs/print/tranquility-bass-skin-cut.svg app/build/site/
+          cp app/docs/print/*.pdf app/docs/print/*.svg app/build/site/
       - uses: actions/upload-pages-artifact@v3
         with: { path: app/build/site }
       - id: deploy

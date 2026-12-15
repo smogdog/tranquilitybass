@@ -133,6 +133,7 @@ void app_frame(void)
     uint32_t now = plat_ms();
     input();
     lights();
+    fw_set_load((int)plat_cpu_pct());
     if (fw_take_save()) {
         int n = fw_save_blob(blob, sizeof blob);
         fw_say(n > 0 && plat_store_save(OBJ_SETTINGS, blob, (uint32_t)n) == 0 ? "MISSION SAVED" : "SAVE FAILED", "");

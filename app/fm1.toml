@@ -6,6 +6,7 @@ usb_product = "TRANQUILITY BASS"
 o2 = ["fw/engine.c", "fw/main.c", "fw/ui.c", "fw/clips_data.c"]   # the firmware, compiled apart at -O2
 os = ["fw/ui.c", "fw/main.c", "fw/clips_data.c"]   # off the audio path: smaller
 o2_cflags = ["-DTQB_DEVICE"]
+cpu_clock = 396                  # 10 % more headroom than the stock 360 MHz
 # the site and firmware.json
 tagline = "80s boom-bap beats under a generative space score"
 repo = "https://github.com/smogdog/tranquilitybass"

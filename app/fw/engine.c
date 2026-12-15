@@ -228,14 +228,24 @@ static bass_t B;
 
 typedef struct { int on, gate, note; float f, ph, ph2, ph3, mph, amp, env, stage, idx, pan; svf_t flt, f2, f3;
                  uint32_t si; int spred, sidx; float sfrac, s0, s1; } key_t;   /* s*: the looping pad */
-#define NKV 6
+#define NKV 4   /* 4 voices: 6 was more than the FM-1 could carry with the heavier sounds */
 static key_t K[NKV];
-static float kv_lfo;
+static float kv_lfo, kenv_att, kenv_dec, kenv_rel, kenv_bell, cv_rel;
+static int voice_cap = NKV;   /* the CPU guard lowers it */
+/* the CPU guard: the board reports the audio load; above 85 % a key voice goes, below 65 % one comes back */
+void fw_set_load(int pct) {
+    static int hold;
+    T.load = pct;
+    if (hold > 0) { hold--; return; }
+    if (pct > 85 && voice_cap > 2) { voice_cap--; hold = 15; }
+    else if (pct < 65 && voice_cap < NKV) { voice_cap++; hold = 30; }
+    T.voices = voice_cap;
+}
 
 /* ---- sound bites: 8 kHz IMA ADPCM, decoded on the fly ---- */
 typedef struct { int on, gate, radio, wait, note, drift; const tqb_clip_t *c; uint32_t i; int pred, idx;
                  float frac, rate, gain, amp, rc, s0, s1; } cv_t;
-#define NCV 4
+#define NCV 3
 static cv_t CV[NCV]; static int cv_rr;
 static svf_t rad_hp, rad_lp, cln_lp;
 static const int16_t ADPCM_STEP[89] = { 7,8,9,10,11,12,13,14,16,17,19,21,23,25,28,31,34,37,41,45,50,55,60,66,73,80,88,97,
@@ -279,7 +289,7 @@ static float drone_ph[2], drone_lfo[6];
 static float comms_amp, comms_tgt, comms_fc, comms_fv; static svf_t comms_f; static int comms_hold;
 static float blip_f, blip_amp, blip_ac, blip_ph; static int blip_hold;
 static float ign_ph[4], ign_env; static int ign_stage; static svf_t ign_f; static op_t ign_r;
-static float lift_pos, lift_amt, lift_ph[8];
+static float lift_pos, lift_amt, lift_ph[8], lift_inc[8], lift_a[8];
 static float crush_hold, crush_cnt;
 static float bar_sec;
 
@@ -381,9 +391,9 @@ void engine_note(int idx, int on) {
     }
     if (on) {
         int v = -1;
-        for (int i = 0; i < NKV; i++) if (!K[i].gate && K[i].amp < 0.0005f) { v = i; break; }
-        if (v < 0) { float lo = 9; for (int i = 0; i < NKV; i++) if (!K[i].gate && K[i].amp < lo) { lo = K[i].amp; v = i; } }
-        if (v < 0) v = 0;
+        for (int i = 0; i < voice_cap; i++) if (!K[i].gate && K[i].amp < 0.0005f) { v = i; break; }
+        if (v < 0) { float lo = 9; for (int i = 0; i < voice_cap; i++) if (!K[i].gate && K[i].amp < lo) { lo = K[i].amp; v = i; } }
+        if (v < 0) { static int steal; v = steal++ % voice_cap; }   /* all held: the oldest goes */
         key_t *k = &K[v];
         k->note = idx; k->gate = 1; k->on = 1; k->f = mtof((float)m); k->stage = 0;
         if (k->amp < 0.01f) { k->ph = 0; k->ph2 = 0.37f; k->ph3 = 0.71f; k->mph = rng_f(&G); }
@@ -491,14 +501,14 @@ static float render_drums(float *rv_send) {
     float sum = 0, sr = g_sr, inv = 1.f / sr;
     for (int v = 0; v < D_N; v++) if (D[v].pend > 0 && --D[v].pend == 0) drum_hit(v, D[v].pvel);
     /* kick */
-    { drum_t *d = &D[D_KICK]; if (d->amp > 1e-4f) {
+    { drum_t *d = &D[D_KICK]; if (d->amp > 1e-3f) {
         d->pe *= d->pc; float f = k->k_f0 + (k->k_f1 - k->k_f0) * d->pe * d->pe;
         d->ph += f * inv; if (d->ph >= 1) d->ph -= 1;
         float x = sin01(d->ph) * d->amp; d->amp *= d->ac;
         d->cl *= d->clc; x += rng_b(&R) * d->cl * k->k_click;
         sum += tanh_f(x * k->k_drive * (0.6f + 0.5f * d->vel)) * 0.95f * d->vel; } }
     /* snare */
-    { drum_t *d = &D[D_SNARE]; if (d->amp > 1e-4f) {
+    { drum_t *d = &D[D_SNARE]; if (d->amp > 1e-3f) {
         d->pe *= d->pc;
         d->ph += k->s_tone * inv; d->ph2 += k->s_tone * 1.78f * inv;
         if (d->ph >= 1) d->ph -= 1; if (d->ph2 >= 1) d->ph2 -= 1;
@@ -521,7 +531,7 @@ static float render_drums(float *rv_send) {
     /* hats: six detuned squares, the 808 way */
     { static const float HF[6] = { 205.3f, 304.4f, 369.6f, 522.7f, 540.f, 800.f };
       drum_t *c = &D[D_CH], *o = &D[D_OH];
-      if (c->amp > 1e-4f || o->amp > 1e-4f) {
+      if (c->amp > 1e-3f || o->amp > 1e-3f) {
         float m = 0;
         for (int i = 0; i < 6; i++) { c->hph[i] += HF[i] * k->h_tune * 1.73f * inv; if (c->hph[i] >= 1) c->hph[i] -= 1; m += c->hph[i] < .5f ? 1.f : -1.f; }
         m *= 0.17f;
@@ -534,7 +544,7 @@ static float render_drums(float *rv_send) {
     if (k->brk) {   /* bongos (low, high) with a hand slap, and a tambourine */
         static const float BF[2] = { 255.f, 385.f };
         for (int b = 0; b < 2; b++) {
-            drum_t *d = &D[b ? D_BELL : D_TOM]; if (d->amp < 1e-4f) continue;
+            drum_t *d = &D[b ? D_BELL : D_TOM]; if (d->amp < 1e-3f) continue;
             d->pe *= d->pc; d->ph += BF[b] * (1.f + .45f * d->pe) * inv; if (d->ph >= 1) d->ph -= 1;
             d->cl *= d->clc;
             svf_out sl = svf_run(&d->f, rng_b(&R), svf_g(2200, sr), .6f);
@@ -542,7 +552,7 @@ static float render_drums(float *rv_send) {
             sum += x * .75f; *rv_send += x * .25f;
         }
         drum_t *d = &D[D_RIM];
-        if (d->amp > 1e-4f) {
+        if (d->amp > 1e-3f) {
             d->t += inv;
             float shake = .55f + .45f * sin01(d->t * 34.f);   /* the jingles, shaking */
             svf_out o = svf_run(&d->f, rng_b(&R), svf_g(8600, sr), .45f);
@@ -554,18 +564,18 @@ static float render_drums(float *rv_send) {
         sum += rng_b(&R) * .0025f * (T.playing ? 1.f : 0.f);
     } else {
     /* tom */
-    { drum_t *d = &D[D_TOM]; if (d->amp > 1e-4f) {
+    { drum_t *d = &D[D_TOM]; if (d->amp > 1e-3f) {
         d->pe *= d->pc; d->ph += k->t_f * (1.f + .7f * d->pe) * inv; if (d->ph >= 1) d->ph -= 1;
         float x = sin01(d->ph) * d->amp * d->vel; d->amp *= d->ac; sum += x * .8f; *rv_send += x * .12f; } }
     /* cowbell */
-    { drum_t *d = &D[D_BELL]; if (d->amp > 1e-4f) {
+    { drum_t *d = &D[D_BELL]; if (d->amp > 1e-3f) {
         d->ph += 540.f * inv; d->ph2 += 800.f * inv; if (d->ph >= 1) d->ph -= 1; if (d->ph2 >= 1) d->ph2 -= 1;
         float sq = (d->ph < .5f ? 1.f : -1.f) + (d->ph2 < .5f ? 1.f : -1.f);
         svf_out o = svf_run(&d->f, sq, svf_g(820, sr), .35f);
         d->pe *= d->pc; float env = d->amp * (.55f + .45f * d->pe);
         float x = o.bp * env * d->vel * .45f; d->amp *= d->ac; sum += x; } }
     /* rim */
-    { drum_t *d = &D[D_RIM]; if (d->amp > 1e-4f) {
+    { drum_t *d = &D[D_RIM]; if (d->amp > 1e-3f) {
         d->ph += 1700.f * inv; if (d->ph >= 1) d->ph -= 1;
         svf_out o = svf_run(&d->f, sin01(d->ph) + rng_b(&R) * .5f, svf_g(2400, sr), .4f);
         float x = o.bp * d->amp * d->vel * 1.1f; d->amp *= d->ac; sum += x; *rv_send += x * .15f; } }
@@ -731,12 +741,15 @@ void fw_audio(float *Lo, float *Ro, int n) {
         lift_amt += ((T.liftoff ? 1.f : 0.f) - lift_amt) * 0.00003f;
         if (lift_amt > 1e-3f) {
             lift_pos += inv / (bar_sec * 2.f); if (lift_pos >= 1) lift_pos -= 1;
+            if ((i & 31) == 0)                      /* the partials' pitch and loudness move slowly: every 32 samples */
+                for (int k2 = 0; k2 < 8; k2++) {
+                    float oct = (float)k2 + lift_pos;
+                    float x = (oct - 4.f) * (1.f / 1.7f);
+                    lift_inc[k2] = 32.f * exp2_f(oct) * inv; lift_a[k2] = exp2_f(-1.4427f * x * x);
+                }
             for (int k2 = 0; k2 < 8; k2++) {
-                float oct = (float)k2 + lift_pos;
-                float f = 32.f * exp2_f(oct);
-                float x = (oct - 4.f) / 1.7f; float a = exp2_f(-1.4427f * x * x);
-                lift_ph[k2] += f * inv; if (lift_ph[k2] >= 1) lift_ph[k2] -= 1;
-                lf += sin01(lift_ph[k2]) * a;
+                lift_ph[k2] += lift_inc[k2]; if (lift_ph[k2] >= 1) lift_ph[k2] -= 1;
+                lf += sin01(lift_ph[k2]) * lift_a[k2];
             }
             lf *= 0.11f * lift_amt;
         }
@@ -744,13 +757,26 @@ void fw_audio(float *Lo, float *Ro, int n) {
 
         /* ---- keys ---- */
         float ksL = 0, ksR = 0;
+        if (i == 0) {                                   /* the envelope's rates, once per block */
+            float A, Dd, Rr;
+            switch (T.patch) {
+            case 0: A = .3f; Dd = .4f; Rr = T.release * 1.3f; break;
+            case 1: A = .8f; Dd = .6f; Rr = T.release * 1.8f; break;
+            case 2: A = .002f; Dd = 3.5f; Rr = T.release * 2.f; break;
+            case PATCH_PAD: A = .7f; Dd = 1.f; Rr = T.release * 2.5f; break;
+            default: A = .9f; Dd = 1.f; Rr = T.release * 2.f; break;
+            }
+            kenv_att = inv / A; kenv_dec = 3.f * inv / Dd; kenv_rel = dcoef(Rr * .4f);
+            kenv_bell = dcoef(1.8f); cv_rel = dcoef(.25f);
+        }
         kv_lfo += 5.1f * inv; if (kv_lfo >= 1) kv_lfo -= 1;
         float vib = sin01(kv_lfo);
         static float kv_slow; kv_slow += .75f * inv; if (kv_slow >= 1) kv_slow -= 1;
         float slow = sin01(kv_slow);
         for (int v = 0; v < NKV; v++) {
             key_t *k = &K[v]; if (!k->gate && k->amp < 1e-5f) continue;
-            float A, Dd, S, Rr;
+            if (v >= voice_cap && !k->gate) k->amp *= .995f;          /* over the CPU guard's cap: fade out fast */
+            float A, Dd, S, Rr; (void)Rr;
             switch (T.patch) {
             case 0: A = .3f; Dd = .4f; S = 1.f; Rr = T.release * 1.3f; break;      /* organ: a slow swell */
             case 1: A = .8f; Dd = .6f; S = .9f; Rr = T.release * 1.8f; break;      /* choir: fades in from far */
@@ -759,9 +785,10 @@ void fw_audio(float *Lo, float *Ro, int n) {
             default: A = .9f; Dd = 1.f; S = 1.f; Rr = T.release * 2.f; break;      /* nebula strings */
             }
             if (k->gate) {
-                if (k->stage == 0) { k->amp += inv / A; if (k->amp >= 1) { k->amp = 1; k->stage = 1; } }
-                else k->amp += (S - k->amp) * (inv / Dd) * 3.f;
-            } else k->amp *= dcoef(Rr * .4f);
+                if (k->stage == 0) { k->amp += kenv_att; if (k->amp >= 1) { k->amp = 1; k->stage = 1; } }
+                else k->amp += (S - k->amp) * kenv_dec;
+            } else k->amp *= kenv_rel;
+            (void)A; (void)Dd;
             float s = 0;
             switch (T.patch) {
             case 0: {   /* SATURN ORGAN: dark. Sub and fifth-heavy drawbars, a slow leslie, a closed low-pass */
@@ -795,7 +822,7 @@ void fw_audio(float *Lo, float *Ro, int n) {
                 k->mph += dt * 3.5f; if (k->mph >= 1) k->mph -= 1;
                 k->ph2 += dt * 2.003f; if (k->ph2 >= 1) k->ph2 -= 1;
                 k->ph3 += dt * 4.011f; if (k->ph3 >= 1) k->ph3 -= 1;
-                k->idx *= dcoef(1.8f);
+                k->idx *= kenv_bell;
                 s = sin01(k->ph + sin01(k->mph) * k->idx * (.15f + .35f * T.tone)) * .5f
                   + sin01(k->ph2) * .2f * (.6f + .4f * vib) + sin01(k->ph3) * .07f * k->idx; break; }
             case PATCH_PAD: {   /* VAN-ALLEN CHORUS: radiation-belt chorus waves (NASA EMFISIS), looped, pitched */
@@ -826,7 +853,7 @@ void fw_audio(float *Lo, float *Ro, int n) {
             float x = c->s0 + (c->s1 - c->s0) * c->frac;
             c->frac += c->rate * CLIP_SR * inv;
             while (c->frac >= 1.f) { c->frac -= 1.f; c->s0 = c->s1; c->s1 = cv_decode(c); }
-            if (!c->gate) c->amp *= dcoef(.25f);
+            if (!c->gate) c->amp *= cv_rel;
             x *= c->gain * c->amp;
             if (c->radio) bR += x * (c->radio == 2 ? .7f : 1.f); else bC += x;
             if (c->i >= c->c->n && c->frac < c->rate && c->s1 == 0.f) {
