@@ -91,3 +91,11 @@ WAV/MP3 files in `clips/` (sorted by name, "03 eagle has landed.mp3" shows as EA
 The clips in `clips/` are NASA mission audio (Mercury 6, Apollo 11, 12, 13), plus Sputnik 1's beacon and a Morse
 "APOLLO 11". `clips/pad/` holds VAN-ALLEN CHORUS: "chorus" plasma waves in Earth's radiation belts, recorded by the
 EMFISIS instrument on NASA's Van Allen Probes (University of Iowa). It loops as the 5th key sound.
+
+## Print
+
+- [Flight card](app/docs/print/tranquility-bass-card.pdf): four on an A4. Cut each strip out and fold it in the middle for a 85.6 x 54 mm card.
+- [Print sheet](app/docs/print/tranquility-bass-print.pdf): panel skin, stickers, flight manual (A4, 1:1).
+- [Skin cut file](app/docs/print/tranquility-bass-skin-cut.svg) for a vinyl cutter or laser.
+
+Made by `tools/make_card.py` and `tools/make_print.py`.

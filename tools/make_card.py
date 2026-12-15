@@ -8,14 +8,19 @@ import cairocffi as cairo
 from make_print import pix, font, txt, rrect, MM, BG, OR, DIM, HI, WH, GR, GREY, OUT
 
 W, H, BL = 85.6, 54.0, 2.0
+LIGHT = True   # high contrast: white card, black type; the screens stay as they are
+if LIGHT:
+    BG = (1, 1, 1); WH = (0, 0, 0); HI = (0, 0, 0); OR = (.72, .25, 0); DIM = (.33, .33, .33); GREY = (.38, .38, .38)
+    GR = (0, .45, .15); DD = (1, 1, 1)
 IMG = os.path.join(os.path.dirname(OUT), "img")
-DD = (.14, .075, .024)
+if not LIGHT:
+    DD = (.14, .075, .024)
 
 
 def screen(c, name, x, y, size):
     img = cairo.ImageSurface.create_from_png(os.path.join(IMG, "screen-%s.png" % name))
     c.save()
-    c.set_source_rgb(*OR); c.set_line_width(.3); rrect(c, x - .9, y - .9, size + 1.8, size + 1.8, 1.4); c.stroke()
+    rrect(c, x - .9, y - .9, size + 1.8, size + 1.8, 1.4); c.set_source_rgb(0, 0, 0); c.fill()
     c.translate(x, y); s = size / img.get_width(); c.scale(s, s)
     c.set_source_surface(img, 0, 0); c.get_source().set_filter(cairo.FILTER_NEAREST); c.paint()
     c.restore()
@@ -23,14 +28,16 @@ def screen(c, name, x, y, size):
 
 def ground(c):
     c.set_source_rgb(*BG); c.rectangle(-BL, -BL, W + 2 * BL, H + 2 * BL); c.fill()
-    c.set_source_rgba(1, .54, .12, .05)                     # scanlines, as on the screen
-    for i in range(int((H + 2 * BL) / .5)):
-        c.rectangle(-BL, -BL + i * .5, W + 2 * BL, .1)
-    c.fill()
+    if not LIGHT:
+        c.set_source_rgba(1, .54, .12, .05)                 # scanlines, as on the screen
+        for i in range(int((H + 2 * BL) / .5)):
+            c.rectangle(-BL, -BL + i * .5, W + 2 * BL, .1)
+        c.fill()
 
 
 def btn(c, x, y, w, h, top, sub, col=OR):
-    rrect(c, x, y, w, h, .8); c.set_source_rgb(*DD); c.fill()
+    rrect(c, x, y, w, h, .8); c.set_source_rgb(*DD); c.fill_preserve()
+    c.set_source_rgb(0, 0, 0) if LIGHT else c.set_source_rgb(*DD); c.set_line_width(.25); c.stroke()
     u = min(.17, (w - .8) / (len(top) * 6 - 1)); pix(c, top, x + w / 2, y + 1.0, u, col, 1)
     font(c, "DM Sans", 3.2); txt(c, sub, x + w / 2, y + h - .8, GREY, 1)
 
@@ -46,13 +53,13 @@ def front(c):
            ("MISSION", "HOME"), ("SAVE", "SAVE"), ("RESEED", "ARP"), ("BEAT", "SEQ"), ("PLAY", "PLAY"), ("FILL", "REC")]
     bx, by, bw, bh, g = 38.5, 9.5, 7.0, 6.4, .9
     for i, (t, sub) in enumerate(BTN):
-        btn(c, bx + (i % 6) * (bw + g), by + (i // 6) * (bh + g), bw, bh, t, sub, GR if t == "PLAY" else OR)
+        btn(c, bx + (i % 6) * (bw + g), by + (i // 6) * (bh + g), bw, bh, t, sub, GR if t == "PLAY" else (WH if LIGHT else OR))
     # knobs
     y = by + 2 * (bh + g) + 2.3
     for i, (t, sub) in enumerate([("DIAL", "SELECT"), ("TEMPO", "PRESETS"), ("SPACE", "ALGO")]):
         x = bx + i * 15.6
-        c.set_source_rgb(*DD); c.arc(x + 2.2, y + 2.2, 2.2, 0, 6.2832); c.fill()
-        c.set_source_rgb(*OR); c.set_line_width(.35); c.move_to(x + 2.2, y + 1.0); c.line_to(x + 2.2, y + .2); c.stroke()
+        c.new_path(); c.set_source_rgb(0, 0, 0) if LIGHT else c.set_source_rgb(*DD); c.arc(x + 2.2, y + 2.2, 2.2, 0, 6.2832); c.fill()
+        c.new_path(); c.set_source_rgb(1, .54, .12); c.set_line_width(.35); c.move_to(x + 2.2, y + 1.0); c.line_to(x + 2.2, y + .2); c.stroke()
         pix(c, t, x + 5.4, y + .5, .17, OR)
         font(c, "DM Sans", 3.2); txt(c, sub, x + 5.4, y + 4.1, GREY)
     # the three rules
@@ -109,33 +116,33 @@ def crop(c):
 
 def main():
     os.makedirs(OUT, exist_ok=True)
-    # one card, with bleed and crop marks: for a print shop
-    M = 6
+    # the fold card: front and back side by side on one strip; fold on the dashed line, printed side out,
+    # and it's credit-card size. Four strips to an A4.
     path = os.path.join(OUT, "tranquility-bass-card.pdf")
-    s = cairo.PDFSurface(path, (W + 2 * M) * MM, (H + 2 * M) * MM); c = cairo.Context(s); c.scale(MM, MM)
-    for side in (front, back):
-        c.set_source_rgb(1, 1, 1); c.paint()
-        c.save(); c.translate(M, M)
-        c.save(); c.rectangle(-BL, -BL, W + 2 * BL, H + 2 * BL); c.clip(); side(c); c.restore()
-        crop(c); c.restore(); c.show_page()
-    s.finish()
-    # A4: 2 x 5 cards; the backs mirrored left-right, for double-sided printing flipped on the long edge
-    path2 = os.path.join(OUT, "tranquility-bass-cards-a4.pdf")
-    s = cairo.PDFSurface(path2, 210 * MM, 297 * MM); c = cairo.Context(s); c.scale(MM, MM)
-    ox, oy, gx, gy = (210 - 2 * W - 8) / 2, (297 - 5 * H - 4 * 4) / 2, 8, 4
-    for side, mirror in ((front, False), (back, True)):
-        c.set_source_rgb(1, 1, 1); c.paint()
-        for r in range(5):
-            for col in range(2):
-                cc = 1 - col if mirror else col
-                x, y = ox + cc * (W + gx), oy + r * (H + gy)
-                c.save(); c.translate(x, y)
-                c.save(); rrect(c, 0, 0, W, H, 3.2); c.clip(); side(c); c.restore()
-                c.set_source_rgb(.8, .8, .8); c.set_line_width(.1); rrect(c, 0, 0, W, H, 3.2); c.stroke()
-                c.restore()
-        c.show_page()
-    s.finish()
-    print(path); print(path2)
+    s = cairo.PDFSurface(path, 210 * MM, 297 * MM); c = cairo.Context(s); c.scale(MM, MM)
+    c.set_source_rgb(1, 1, 1); c.paint()
+    font(c, "DM Sans", 9, True); txt(c, "Tranquility Bass flight card", 19.4, 14, (0, 0, 0))
+    font(c, "DM Sans", 7.5)
+    txt(c, "Print at 100 % (actual size). Cut along the solid lines, fold on the dashed line with the print outside, "
+           "and glue the halves. 85.6 x 54 mm folded.", 19.4, 19, (0, 0, 0))
+    ox = (210 - 2 * W) / 2
+    for r in range(4):
+        y = 26 + r * (H + 12)
+        for k, side in enumerate((front, back)):
+            c.save(); c.translate(ox + k * W, y)
+            c.save(); c.rectangle(0, 0, W, H); c.clip(); side(c); c.restore()
+            c.restore()
+        # cut: the strip's outline; fold: the middle
+        c.set_source_rgb(0, 0, 0); c.set_line_width(.2)
+        c.rectangle(ox, y, 2 * W, H); c.stroke()
+        c.set_dash([1.2, 1.0]); c.set_line_width(.25); c.set_source_rgb(.72, .25, 0)
+        c.move_to(ox + W, y - 3); c.line_to(ox + W, y + H + 3); c.stroke(); c.set_dash([])
+        font(c, "DM Sans", 5); txt(c, "fold", ox + W, y - 3.8, (.72, .25, 0), 1)
+    c.show_page(); s.finish()
+    old = os.path.join(OUT, "tranquility-bass-cards-a4.pdf")
+    if os.path.exists(old):
+        os.remove(old)
+    print(path)
 
 
 if __name__ == "__main__":
