@@ -13,3 +13,9 @@ int web_state(void) {
     return (T.playing ? 1 : 0) | (T.armed ? 2 : 0) | (T.liftoff ? 4 : 0) | (T.lock ? 8 : 0)
          | (T.page << 4) | (T.shift ? 128 : 0) | (T.fill_held ? 256 : 0) | (T.boot > 0 ? 512 : 0);
 }
+
+static uint8_t wblob[TQB_BLOB_MAX];
+uint8_t *web_blob(void) { return wblob; }
+int web_take_save(void) { return fw_take_save() ? fw_save_blob(wblob, sizeof wblob) : 0; }
+int web_load(int n) { return fw_load_blob(wblob, n); }
+void web_saved(int ok) { fw_say(ok ? "MISSION SAVED" : "SAVE FAILED", ""); }

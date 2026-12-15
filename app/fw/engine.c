@@ -88,15 +88,19 @@ typedef struct {
     float s_tone, s_tdec, s_dec, s_noise, s_hp;
     float h_tune, h_cdec, h_odec;
     float c_dec, t_f, crunch;
+    float human;   /* timing and velocity looseness: 0 machine, 1 a drummer */
+    int brk;       /* 1: the acoustic break kit (bongos, tambourine instead of tom, bell, rim) */
 } kit_t;
 static const kit_t KITS[] = {
     /* name     f0   f1    pdec  dec   drive click | tone tdec  dec   noise hp   | htune cdec  odec | clap tom  crunch */
-    { "808 TR",  48, 140, .045f, .95f, 1.3f, .12f,  180, .09f, .19f, .75f, 1500, 1.00f, .045f, .34f, .16f, 105, 0.00f },
-    { "DMX",     56, 210, .030f, .38f, 2.2f, .45f,  200, .07f, .24f, 1.0f, 2200, 1.15f, .035f, .22f, .20f, 120, 0.15f },
-    { "SP12",    52, 170, .035f, .55f, 2.8f, .30f,  170, .10f, .26f, .95f, 1200, 0.92f, .050f, .28f, .18f, 95,  0.65f },
-    { "LINN",    60, 190, .028f, .42f, 1.9f, .35f,  210, .06f, .21f, .90f, 1800, 1.08f, .040f, .26f, .19f, 130, 0.08f },
+    { "BREAKS",  54, 118, .020f, .30f, 1.6f, .60f,  195, .05f, .24f, 1.0f, 1700, 0.86f, .045f, .42f, .20f, 270, 0.30f, 1.0f, 1 },
+    { "808 TR",  48, 140, .045f, .95f, 1.3f, .12f,  180, .09f, .19f, .75f, 1500, 1.00f, .045f, .34f, .16f, 105, 0.00f, .12f, 0 },
+    { "DMX",     56, 210, .030f, .38f, 2.2f, .45f,  200, .07f, .24f, 1.0f, 2200, 1.15f, .035f, .22f, .20f, 120, 0.15f, .10f, 0 },
+    { "SP12",    52, 170, .035f, .55f, 2.8f, .30f,  170, .10f, .26f, .95f, 1200, 0.92f, .050f, .28f, .18f, 95,  0.65f, .35f, 0 },
+    { "LINN",    60, 190, .028f, .42f, 1.9f, .35f,  210, .06f, .21f, .90f, 1800, 1.08f, .040f, .26f, .19f, 130, 0.08f, .20f, 0 },
 };
-int n_kits(void) { return 4; }
+int n_kits(void) { return (int)(sizeof KITS / sizeof KITS[0]); }
+int kit_is_break(int k) { return KITS[k].brk; }
 const char *kit_name(int k) { return KITS[k].name; }
 
 /* ---- patterns: X accent, x on, g ghost, . off ---- */
@@ -129,19 +133,73 @@ static const pat_t PATS[] = {
     { "BRONX BREAK", {
         "X.X.....X.x.....", "....X..g....X.gx", "................", "x.x.x.x.x.x.x.x.",
         "........x.......", "................", "................", "................" } },
+    /* in the spirit of the great breaks: BD SD CP CH OH, then LT/CB/RS = low bongo, high bongo, tambourine (BREAKS) */
+    { "LAUNCH WINDOW", {      /* energetic, playful: a Think-style break */
+        "X.....x...X.x...", "....X..g.g..X..g", "................", "x.xXx.x.x.xXx...",
+        "......x.......x.", "................", "................", "....x.......x..." } },
+    { "BONGO MOON", {         /* bongos up front, built to dance: Apache-style */
+        "X.......X.x.....", "....X.......X...", "................", "x.x.x.x.x.x.x.x.",
+        "................", "..x...x...x..x.x", "x..xx...x..xx...", "x.x.x.x.x.x.x.x." } },
+    { "FUNKY CAPCOM", {       /* pure groove, ghost notes everywhere: Funky Drummer-style */
+        "X.x...x...x..x..", "....X..g.g.gX..g", "................", "xXxXxXx.xXxXxXxX",
+        ".......x........", "................", "................", "................" } },
+    { "HOT RE-ENTRY", {       /* bounce and swing: Hot Pants-style */
+        "X..x..X...X..x..", "....X.g...g.X.g.", "................", "x.xxx.xxx.xxx.xx",
+        "..............x.", "................", "................", "................" } },
+    { "SEA OF FUNK", {        /* raw, organic: congas and tambourine, Hihache-style */
+        "X.....X.X.....x.", "....X..g....X.g.", "................", "x.x.x.x.x.x.x.x.",
+        "...x.......x....", "..x..x....x..x..", "x......x..x.....", "....x.......x..." } },
+    { "ZERO G SHUFFLE", {
+        "X..x......X..x..", "....X..g....X...", "................", "x.xx.xx.xx.xx.x.",
+        "................", "................", "...........x....", "................" } },
+    { "MOONWALK", {
+        "X......x..X.....", "....X.......X.g.", "................", "x.x.x.x.x.x.x.x.",
+        "..x.............", "................", ".......x........", "....g.......g..." } },
+    { "COUNTDOWN FUNK", {
+        "X.X...x...X.x...", "....X..x.g..X..g", "................", "xxXxxxXxxxXxxxXx",
+        "..........x.....", "..............xx", "................", "................" } },
     { "SILENT RUNNING", {
         "................", "................", "................", "................",
         "................", "................", "................", "................" } },
 };
 int n_patterns(void) { return (int)(sizeof PATS / sizeof PATS[0]); }
 const char *pattern_name(int p) { return PATS[p].name; }
-void load_pattern(int p) {
-    T.pattern = p;
+/* the pattern bank: every pattern can be edited, and SAVE keeps the edits (fw_save_blob) */
+#define NPAT ((int)(sizeof PATS / sizeof PATS[0]))
+static uint8_t BANK[sizeof PATS / sizeof PATS[0]][D_N][NSTEP];
+static int bank_ready;
+static void factory(int p, uint8_t (*dst)[NSTEP]) {
     for (int v = 0; v < D_N; v++)
         for (int s = 0; s < NSTEP; s++) {
             char c = PATS[p].v[v][s];
-            T.pat[v][s] = c == 'X' ? 2 : c == 'x' ? 1 : c == 'g' ? 3 : 0;
+            dst[v][s] = c == 'X' ? 2 : c == 'x' ? 1 : c == 'g' ? 3 : 0;
         }
+}
+static void bank_init(void) { if (!bank_ready) { for (int p = 0; p < NPAT; p++) factory(p, BANK[p]); bank_ready = 1; } }
+void bank_sync(void) { bank_init(); memcpy(BANK[T.pattern], T.pat, sizeof T.pat); }
+void load_pattern(int p) {
+    if (bank_ready) bank_sync(); else bank_init();       /* keep what was edited in the one we leave */
+    T.pattern = p;
+    memcpy(T.pat, BANK[p], sizeof T.pat);
+}
+void revert_pattern(void) { factory(T.pattern, BANK[T.pattern]); memcpy(T.pat, BANK[T.pattern], sizeof T.pat); }
+/* pack: 2 bits a step */
+int bank_pack(uint8_t *dst, int max) {
+    bank_sync();
+    int n = NPAT * D_N * 4; if (n > max) return 0;
+    for (int p = 0; p < NPAT; p++) for (int v = 0; v < D_N; v++) for (int b = 0; b < 4; b++) {
+        uint8_t x = 0; for (int k = 0; k < 4; k++) x |= (uint8_t)(BANK[p][v][b * 4 + k] & 3) << (k * 2);
+        *dst++ = x;
+    }
+    return n;
+}
+void bank_unpack(const uint8_t *src, int npat) {
+    bank_init();
+    if (npat > NPAT) npat = NPAT;
+    for (int p = 0; p < npat; p++) for (int v = 0; v < D_N; v++) for (int b = 0; b < 4; b++) {
+        uint8_t x = *src++; for (int k = 0; k < 4; k++) BANK[p][v][b * 4 + k] = (x >> (k * 2)) & 3;
+    }
+    memcpy(T.pat, BANK[T.pattern], sizeof T.pat);
 }
 
 /* ---- key patches ---- */
@@ -154,7 +212,7 @@ const char *patch_name(int p) { return PATCH[p]; }
 /* ====================================================================== */
 /* voices                                                                 */
 /* ====================================================================== */
-typedef struct { float amp, ac, t, ph, ph2, pe, pc, cl, clc, vel; svf_t f, f2; float hph[6]; float x1; } drum_t;
+typedef struct { float amp, ac, t, ph, ph2, pe, pc, cl, clc, vel; svf_t f, f2; float hph[6]; float x1; int pend; float pvel; } drum_t;
 static drum_t D[D_N];
 
 typedef struct { int on; float note, f, ph, ph2, amp, tgt, ac; svf_t flt; } pad_t;
@@ -240,6 +298,7 @@ static float rv_g[4];
 static void drum_hit(int v, float vel) {
     const kit_t *k = &KITS[T.kit];
     drum_t *d = &D[v];
+    if (k->brk && (v == D_CH || v == D_OH)) d->x1 = 1.f + .035f * rng_b(&R);   /* every hat a little different */
     d->vel = vel; d->t = 0; d->amp = 1.f;
     switch (v) {
     case D_KICK: d->ph = 0.25f; d->pe = 1; d->pc = dcoef(k->k_pdec); d->ac = dcoef(k->k_dec * (0.85f + 0.3f * vel)); d->cl = 1; d->clc = dcoef(.004f); break;
@@ -247,9 +306,9 @@ static void drum_hit(int v, float vel) {
     case D_CLAP: d->ac = dcoef(k->c_dec); break;
     case D_CH: d->ac = dcoef(k->h_cdec); D[D_OH].ac = dcoef(.012f); break;
     case D_OH: d->ac = dcoef(k->h_odec); break;
-    case D_TOM: d->ph = 0; d->pe = 1; d->pc = dcoef(.06f); d->ac = dcoef(.32f); break;
-    case D_BELL: d->pe = 1; d->pc = dcoef(.015f); d->ac = dcoef(.26f); break;
-    case D_RIM: d->ph = 0; d->ac = dcoef(.028f); break;
+    case D_TOM: d->ph = 0; d->pe = 1; d->pc = dcoef(k->brk ? .025f : .06f); d->ac = dcoef(k->brk ? .17f : .32f); d->cl = 1; d->clc = dcoef(.008f); break;
+    case D_BELL: d->ph = 0; d->pe = 1; d->pc = dcoef(k->brk ? .02f : .015f); d->ac = dcoef(k->brk ? .12f : .26f); d->cl = 1; d->clc = dcoef(.006f); break;
+    case D_RIM: d->ph = 0; d->t = 0; d->ac = dcoef(k->brk ? .16f + .08f * vel : .028f); break;
     }
 }
 
@@ -288,7 +347,7 @@ static void bass_hit(int midi, float vel, int len_steps) {
 static void blip(float f, float sec, float vel) { blip_f = f; blip_amp = vel; blip_hold = (int)(sec * g_sr); blip_ac = dcoef(.008f); }
 
 static float brm_env, brm_ph[3], brm_sub; static svf_t brm_f;
-void engine_ignite(void) { ign_stage = 1; brm_env = 1.f; }
+void engine_ignite(void) { ign_stage = 1; }
 
 /* the upper keys: a mission transmission, quindar tone first */
 void engine_bite(int i, int drift) {
@@ -327,7 +386,7 @@ void engine_note(int idx, int on) {
         if (v < 0) v = 0;
         key_t *k = &K[v];
         k->note = idx; k->gate = 1; k->on = 1; k->f = mtof((float)m); k->stage = 0;
-        if (k->amp < 0.01f) { k->ph = 0; k->ph2 = 0.37f; k->ph3 = 0.71f; k->mph = 0; }
+        if (k->amp < 0.01f) { k->ph = 0; k->ph2 = 0.37f; k->ph3 = 0.71f; k->mph = rng_f(&G); }
         k->idx = 1.f; k->pan = (v & 1 ? .3f : -.3f) * (1.f + (v >> 1) * .3f);
         if (T.patch == PATCH_PAD && k->amp < 0.01f && TQB_PAD.n) {
             k->si = 0; k->spred = TQB_PAD.pred0; k->sidx = TQB_PAD.idx0; k->sfrac = 0; k->s0 = k->s1 = 0;
@@ -372,7 +431,15 @@ static void on_step(int s) {
             }
             if (v == D_OH && vel > 0 && T.pat[D_CH][s]) { /* OH wins */ }
             if (v == D_CH && vel > 0 && T.pat[D_OH][s]) vel = 0;
-            if (vel > 0) { drum_hit(v, vel); if (v == D_KICK) kick_now = 1; }
+            if (vel > 0) {
+                /* the feel: a drummer is never exactly on the grid. Hits land a few ms late, the snare lays back,
+                 * no two velocities are the same */
+                float h = KITS[T.kit].human;
+                float late = h * (rng_f(&G) * 0.006f + (v == D_SNARE || v == D_CLAP ? 0.007f : 0.f) + (v == D_CH ? 0.002f : 0.f));
+                vel *= 1.f - h * 0.16f * rng_f(&G);
+                D[v].pend = 1 + (int)(late * g_sr); D[v].pvel = vel;
+                if (v == D_KICK) kick_now = 1;
+            }
         }
     }
     /* --- bass follows the kick, on the chord root --- */
@@ -422,6 +489,7 @@ void engine_init(void) {
 static float render_drums(float *rv_send) {
     const kit_t *k = &KITS[T.kit];
     float sum = 0, sr = g_sr, inv = 1.f / sr;
+    for (int v = 0; v < D_N; v++) if (D[v].pend > 0 && --D[v].pend == 0) drum_hit(v, D[v].pvel);
     /* kick */
     { drum_t *d = &D[D_KICK]; if (d->amp > 1e-4f) {
         d->pe *= d->pc; float f = k->k_f0 + (k->k_f1 - k->k_f0) * d->pe * d->pe;
@@ -436,8 +504,13 @@ static float render_drums(float *rv_send) {
         if (d->ph >= 1) d->ph -= 1; if (d->ph2 >= 1) d->ph2 -= 1;
         float tone = (sin01(d->ph) + .6f * sin01(d->ph2)) * d->pe * .7f;
         svf_out o = svf_run(&d->f, rng_b(&R), svf_g(k->s_hp, sr), 1.2f);
-        float x = (tone + o.hp * k->s_noise * d->amp) * d->vel; d->amp *= d->ac;
-        sum += x * 0.8f; *rv_send += x * 0.10f; } }
+        float wires = 0;
+        if (k->brk) {   /* snare wires: a second, brighter rattle that rings a little longer */
+            svf_out w = svf_run(&d->f2, rng_b(&R), svf_g(5200, sr), .7f);
+            wires = w.bp * d->amp * d->amp * .9f + rng_b(&R) * d->pe * d->pe * .5f;
+        }
+        float x = (tone + o.hp * k->s_noise * d->amp + wires) * d->vel; d->amp *= d->ac;
+        sum += x * 0.8f; *rv_send += x * (k->brk ? 0.22f : 0.10f); } }
     /* clap */
     { drum_t *d = &D[D_CLAP]; if (d->amp > 1e-4f || d->t < .035f) {
         d->t += inv; float e;
@@ -452,10 +525,34 @@ static float render_drums(float *rv_send) {
         float m = 0;
         for (int i = 0; i < 6; i++) { c->hph[i] += HF[i] * k->h_tune * 1.73f * inv; if (c->hph[i] >= 1) c->hph[i] -= 1; m += c->hph[i] < .5f ? 1.f : -1.f; }
         m *= 0.17f;
-        svf_out a = svf_run(&c->f, m, svf_g(9500, sr), .9f);
-        svf_out b = svf_run(&c->f2, a.bp, svf_g(7200, sr), 1.2f);
+        if (k->brk) m = m * .55f + rng_b(&R) * .4f;              /* real cymbals: more noise, darker */
+        float tn = k->brk ? c->x1 + 0.f : 1.f;
+        svf_out a = svf_run(&c->f, m, svf_g((k->brk ? 7600 : 9500) * tn, sr), .9f);
+        svf_out b = svf_run(&c->f2, a.bp, svf_g(k->brk ? 5600 : 7200, sr), 1.2f);
         float x = b.hp * (c->amp * c->vel + o->amp * o->vel * .8f) * 1.7f;
         c->amp *= c->ac; o->amp *= o->ac; sum += x; } }
+    if (k->brk) {   /* bongos (low, high) with a hand slap, and a tambourine */
+        static const float BF[2] = { 255.f, 385.f };
+        for (int b = 0; b < 2; b++) {
+            drum_t *d = &D[b ? D_BELL : D_TOM]; if (d->amp < 1e-4f) continue;
+            d->pe *= d->pc; d->ph += BF[b] * (1.f + .45f * d->pe) * inv; if (d->ph >= 1) d->ph -= 1;
+            d->cl *= d->clc;
+            svf_out sl = svf_run(&d->f, rng_b(&R), svf_g(2200, sr), .6f);
+            float x = (sin01(d->ph) * d->amp + sl.bp * d->cl * .8f) * d->vel; d->amp *= d->ac;
+            sum += x * .75f; *rv_send += x * .25f;
+        }
+        drum_t *d = &D[D_RIM];
+        if (d->amp > 1e-4f) {
+            d->t += inv;
+            float shake = .55f + .45f * sin01(d->t * 34.f);   /* the jingles, shaking */
+            svf_out o = svf_run(&d->f, rng_b(&R), svf_g(8600, sr), .45f);
+            float x = o.bp * d->amp * shake * d->vel * .9f; d->amp *= d->ac;
+            sum += x; *rv_send += x * .2f;
+        }
+        /* dust: a breakbeat comes off vinyl */
+        if (T.playing && rng_u(&R) % 9000u == 0) sum += rng_b(&R) * .25f;
+        sum += rng_b(&R) * .0025f * (T.playing ? 1.f : 0.f);
+    } else {
     /* tom */
     { drum_t *d = &D[D_TOM]; if (d->amp > 1e-4f) {
         d->pe *= d->pc; d->ph += k->t_f * (1.f + .7f * d->pe) * inv; if (d->ph >= 1) d->ph -= 1;
@@ -472,6 +569,7 @@ static float render_drums(float *rv_send) {
         d->ph += 1700.f * inv; if (d->ph >= 1) d->ph -= 1;
         svf_out o = svf_run(&d->f, sin01(d->ph) + rng_b(&R) * .5f, svf_g(2400, sr), .4f);
         float x = o.bp * d->amp * d->vel * 1.1f; d->amp *= d->ac; sum += x; *rv_send += x * .15f; } }
+    }
     /* crunch: sample-rate + bit reduction (SP-1200 is 26 kHz / 12 bit) */
     float cr = T.crunch;
     if (cr > 0.001f) {
@@ -648,12 +746,14 @@ void fw_audio(float *Lo, float *Ro, int n) {
         float ksL = 0, ksR = 0;
         kv_lfo += 5.1f * inv; if (kv_lfo >= 1) kv_lfo -= 1;
         float vib = sin01(kv_lfo);
+        static float kv_slow; kv_slow += .75f * inv; if (kv_slow >= 1) kv_slow -= 1;
+        float slow = sin01(kv_slow);
         for (int v = 0; v < NKV; v++) {
             key_t *k = &K[v]; if (!k->gate && k->amp < 1e-5f) continue;
             float A, Dd, S, Rr;
             switch (T.patch) {
-            case 0: A = .16f; Dd = .4f; S = 1.f; Rr = T.release; break;            /* organ: a swell */
-            case 1: A = .45f; Dd = .6f; S = .9f; Rr = T.release * 1.4f; break;     /* choir */
+            case 0: A = .3f; Dd = .4f; S = 1.f; Rr = T.release * 1.3f; break;      /* organ: a slow swell */
+            case 1: A = .8f; Dd = .6f; S = .9f; Rr = T.release * 1.8f; break;      /* choir: fades in from far */
             case 2: A = .002f; Dd = 3.5f; S = 0.f; Rr = T.release * 2.f; break;    /* golden record: rings out */
             case PATCH_PAD: A = .7f; Dd = 1.f; S = 1.f; Rr = T.release * 2.5f; break; /* van-allen chorus */
             default: A = .9f; Dd = 1.f; S = 1.f; Rr = T.release * 2.f; break;      /* nebula strings */
@@ -664,22 +764,31 @@ void fw_audio(float *Lo, float *Ro, int n) {
             } else k->amp *= dcoef(Rr * .4f);
             float s = 0;
             switch (T.patch) {
-            case 0: {   /* SATURN ORGAN: sub, drawbars, a slow leslie */
-                float dt = k->f * (1.f + vib * .0018f) * inv;
+            case 0: {   /* SATURN ORGAN: dark. Sub and fifth-heavy drawbars, a slow leslie, a closed low-pass */
+                float dt = k->f * (1.f + slow * .0012f) * inv;
                 k->ph += dt * .5f; if (k->ph >= 1) k->ph -= 1;          /* ph runs at the sub-octave */
-                static const float H[7] = { 1, 2, 4, 6, 8, 12, 16 }, HA[7] = { .45f, 1, .75f, .4f, .3f, .18f, .12f };
-                for (int h = 0; h < 7; h++) s += sin01(k->ph * H[h]) * HA[h] * (h > 2 ? .3f + T.tone : 1.f);
-                s *= .2f * (1.f - .08f * (.5f + .5f * vib)); break; }
-            case 1: {   /* VOYAGER CHOIR: three saws through vowel formants */
-                float dt = k->f * (1.f + vib * .004f) * inv;
+                static const float H[6] = { 1, 2, 3, 4, 6, 8 }, HA[6] = { .85f, 1, .55f, .4f, .12f, .06f };
+                for (int h = 0; h < 6; h++) s += sin01(k->ph * H[h]) * HA[h];
+                svf_out f = svf_run(&k->flt, s, svf_g(380.f + 1500.f * T.tone * T.tone, sr), .9f);
+                s = f.lp * .3f * (1.f - .12f * (.5f + .5f * slow)); break; }
+            case 1: {   /* VOYAGER CHOIR: alien. Vowels morphing on their own, ring-modulated, pitch drifting */
+                float mo = sin01(k->mph);                               /* each voice's own slow vowel cycle */
+                k->mph += (.05f + .02f * (v & 3)) * inv; if (k->mph >= 1) k->mph -= 1;
+                float drift = 1.f + sin01(k->mph * 3.f + .3f) * .009f + vib * .006f;
+                float dt = k->f * drift * inv;
                 k->ph += dt; if (k->ph >= 1) k->ph -= 1;
-                k->ph2 += dt * 1.0047f; if (k->ph2 >= 1) k->ph2 -= 1;
-                k->ph3 += dt * .9953f; if (k->ph3 >= 1) k->ph3 -= 1;
-                float o = saw_blep(k->ph, dt) + saw_blep(k->ph2, dt) + saw_blep(k->ph3, dt);
-                svf_out f1 = svf_run(&k->flt, o, svf_g(600.f + 250.f * T.tone, sr), .22f);
-                svf_out f2 = svf_run(&k->f2, o, svf_g(1050.f + 300.f * T.tone, sr), .25f);
-                svf_out f3 = svf_run(&k->f3, o, svf_g(2500.f, sr), .3f);
-                s = (f1.bp + f2.bp * .7f + f3.bp * .25f) * .16f; break; }
+                k->ph2 += dt * 1.0071f; if (k->ph2 >= 1) k->ph2 -= 1;
+                k->ph3 += dt * 1.4983f; if (k->ph3 >= 1) k->ph3 -= 1;   /* a fifth above, quietly */
+                float o = saw_blep(k->ph, dt) + saw_blep(k->ph2, dt) + .4f * saw_blep(k->ph3, dt * 1.4983f);
+                float u = .5f + .5f * mo;                                /* from "oo" to "ee" */
+                float F1 = lerpf(300.f, 280.f, u) + 400.f * (1.f - u) * (1.f - u) * T.tone;
+                float F2 = lerpf(780.f, 2300.f, u * u);
+                svf_out f1 = svf_run(&k->flt, o, svf_g(F1 + 120.f * T.tone, sr), .12f);
+                svf_out f2 = svf_run(&k->f2, o, svf_g(F2, sr), .14f);
+                svf_out f3 = svf_run(&k->f3, o, svf_g(3200.f - 500.f * u, sr), .2f);
+                float x = (f1.bp + f2.bp * .8f + f3.bp * .3f) * .13f;
+                s = x * (.7f + .3f * sin01(k->ph * 2.71f + mo));          /* a touch of ring modulation */
+                break; }
             case 2: {   /* GOLDEN RECORD: glass bell with a shimmer an octave up */
                 float dt = k->f * inv;
                 k->ph += dt; if (k->ph >= 1) k->ph -= 1;

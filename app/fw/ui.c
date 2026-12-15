@@ -222,9 +222,11 @@ static void draw_mission(knob_t *kn) {
 }
 
 /* ---------- BEAT: the grid is the hero ---------- */
-static const char *VSHORT[D_N] = { "BD", "SD", "CP", "CH", "OH", "LT", "CB", "RS" };
+static const char *VSHORT_M[D_N] = { "BD", "SD", "CP", "CH", "OH", "LT", "CB", "RS" };
+static const char *VSHORT_B[D_N] = { "BD", "SD", "CP", "CH", "OH", "LB", "HB", "TB" };   /* BREAKS: bongos, tambourine */
 static void draw_beat(knob_t *kn) {
     char b[32], *p;
+    const char **VSHORT = kit_is_break(T.kit) ? VSHORT_B : VSHORT_M;
     text_fit(pattern_name(T.pattern), 4, 23, C_O, 2, 180, 0);
     text(kit_name(T.kit), 236, 27, C_H, 1, 2);
     int x0 = 16, y0 = 42, cw = 14, ch = 18;
@@ -251,7 +253,7 @@ static void draw_beat(knob_t *kn) {
     text(b, 4, 192, C_M, 1, 0);
     if (T.fill_held) { rect(196, 189, 40, 13, C_O); text("FILL", 216, 192, C_BG, 1, 1); }
     kn[0].k = "VOICE"; put_s(kn[0].v, VSHORT[T.dvoice]);
-    kn[1].k = "KIT"; { static const char *KS[4] = { "808", "DMX", "SP12", "LINN" }; put_s(kn[1].v, KS[T.kit & 3]); }
+    kn[1].k = "KIT"; { static const char *KS[5] = { "BRKS", "808", "DMX", "SP12", "LINN" }; put_s(kn[1].v, KS[T.kit % 5]); }
     kn[2].k = "SWING"; p = put_i(kn[2].v, (int)(sw + .5f), 0); put_s(p, "%");
     kn[3].k = "CRUNCH"; pct(kn[3].v, T.crunch);
 }

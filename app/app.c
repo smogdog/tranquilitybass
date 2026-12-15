@@ -32,9 +32,15 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
 
 void app_panic(void) { fw_ready = 0; }
 
+static uint8_t blob[TQB_BLOB_MAX];
+
 void app_init(void)
 {
+    int n;
     fw_init(SR);
+    n = plat_store_load(OBJ_SETTINGS, blob, sizeof blob);   /* what SAVE kept */
+    if (n > 0)
+        fw_load_blob(blob, n);
     fw_input(TQ_IN_POT, 0, 1000);           /* MASTER is applied here, as a gain: the firmware runs at full level */
     fw_ready = 1;
 }
@@ -45,7 +51,7 @@ void app_say(const char *a, const char *b) { fw_say(a, b); }
 /* printed label (plat.h B_*) -> the firmware's button */
 static const uint8_t BTN_MAP[NB] = {
     [B_FX] = TQ_BTN_ORBIT, [B_SEL] = TQ_BTN_SHIFT, [B_ENV] = TQ_BTN_IGNITE, [B_LFO] = TQ_BTN_LIFTOFF,
-    [B_EDIT] = TQ_BTN_KEYS, [B_GLO] = TQ_BTN_MIX, [B_HOME] = TQ_BTN_MISSION, [B_SAVE] = TQ_BTN_LOCK,
+    [B_EDIT] = TQ_BTN_KEYS, [B_GLO] = TQ_BTN_MIX, [B_HOME] = TQ_BTN_MISSION, [B_SAVE] = TQ_BTN_SAVE,
     [B_ARP] = TQ_BTN_RESEED, [B_SEQ] = TQ_BTN_BEAT, [B_PLAY] = TQ_BTN_PLAY, [B_REC] = TQ_BTN_FILL,
     [B_OCTDN] = TQ_BTN_OCTDN, [B_OCTUP] = TQ_BTN_OCTUP,
 };
@@ -84,7 +90,6 @@ static void lights(void)
     else if ((st & TQ_ST_ARMED) && (plat_ms() / 125u) & 1u)
         b |= 1u << B_PLAY;
     if (st & TQ_ST_LIFTOFF) b |= 1u << B_LFO;
-    if (st & TQ_ST_LOCK) b |= 1u << B_SAVE;
     if (st & TQ_ST_FILL) b |= 1u << B_REC;
     if (st & TQ_ST_SHIFT) b |= 1u << B_SEL;
     plat_lights(b, fw_key_leds(), 0, 0, 1);
@@ -128,6 +133,10 @@ void app_frame(void)
     uint32_t now = plat_ms();
     input();
     lights();
+    if (fw_take_save()) {
+        int n = fw_save_blob(blob, sizeof blob);
+        fw_say(n > 0 && plat_store_save(OBJ_SETTINGS, blob, (uint32_t)n) == 0 ? "MISSION SAVED" : "SAVE FAILED", "");
+    }
     if ((int32_t)(now - next) >= 0) {        /* the screen at ~30 fps */
         next = now + 33u;
         draw();

@@ -21,9 +21,9 @@ static void toast_ki(const char *k, int v, const char *unit) { char b[24]; char 
 void fw_init(float sr) {
     g_sr = sr;
     memset(&T, 0, sizeof T);
-    T.bpm = 88; T.swing = 0.32f; T.key = 2; T.scale = 0; T.chord_bars = 2; T.evolve = 0.45f;
+    T.bpm = 98; T.swing = 0.28f; T.key = 2; T.scale = 0; T.chord_bars = 2; T.evolve = 0.45f;
     T.seed = 0x5EED1969u; T.kit = 0; T.crunch = kit_crunch(0);
-    load_pattern(0);
+    load_pattern(11);                       /* FUNKY CAPCOM on the BREAKS kit */
     T.lvl[L_DRUMS] = .85f; T.lvl[L_BASS] = .7f; T.lvl[L_DRONE] = .5f; T.lvl[L_PADS] = .55f;
     T.lvl[L_PULSE] = .4f; T.lvl[L_COMMS] = .3f; T.lvl[L_KEYS] = .75f;
     T.space = .5f; T.space_size = .6f; T.drive = .2f;
@@ -108,7 +108,10 @@ void fw_input(int type, int id, int val) {
         case TQ_BTN_ORBIT: T.page = PG_ORBIT; break;
         case TQ_BTN_KEYS: T.page = PG_KEYS; break;
         case TQ_BTN_MIX: T.page = PG_MIX; break;
-        case TQ_BTN_LOCK: T.lock = !T.lock; toast(T.lock ? "SCALE LOCK ON" : "CHROMATIC"); break;
+        case TQ_BTN_SAVE:
+            if (T.shift) { revert_pattern(); toast("PATTERN RESTORED"); }
+            else { T.save_req = 1; toast("SAVING"); }
+            break;
         case TQ_BTN_RESEED:
             if (T.shift) mutate_beat();
             else { engine_reseed(); char b[24]; char *p = put_s(b, "NEW MISSION "); put_i(p, (int)(T.seed & 0xFFF)); toast(b); }
@@ -146,7 +149,7 @@ void fw_input(int type, int id, int val) {
             if (id == TQ_ENC_K2) T.tone = nudge(T.tone, d, .02f);
             if (id == TQ_ENC_K3) T.release = clampf(T.release + d * .05f, .05f, 4.f);
             if (id == TQ_ENC_K4) T.echo = nudge(T.echo, d, .02f);
-            if (id == TQ_ENC_DIAL) { T.octave += d > 0 ? 1 : -1; if (T.octave < -2) T.octave = -2; if (T.octave > 2) T.octave = 2; toast_ki("OCTAVE", T.octave, ""); }
+            if (id == TQ_ENC_DIAL) { T.lock = d > 0; toast(T.lock ? "SCALE LOCK ON" : "CHROMATIC"); }
             break;
         case PG_MIX:
             if (id == TQ_ENC_K1) T.lvl[L_DRUMS] = nudge(T.lvl[L_DRUMS], d, .02f);
@@ -189,4 +192,59 @@ void fw_say(const char *a, const char *b) {
     while (a && *a && n < 22) t[n++] = *a++;
     if (b && *b && n < 21) { t[n++] = ' '; while (*b && n < 23) t[n++] = *b++; }
     t[n] = 0; toast(t);
+}
+
+/* ---- SAVE: everything that makes a mission, plus the edited beats ---- */
+#define BLOB_MAGIC 0x31425154u   /* "TQB1" */
+typedef struct {
+    uint32_t magic; uint16_t version, npat;
+    float bpm, swing, crunch, evolve, space, space_size, drive, tone, release, echo, pad_tone;
+    float lvl[L_N];
+    uint8_t kit, pattern, key, scale, chord_bars, patch, lock, pad;
+    int8_t octave, pad2[3];
+    uint32_t seed;
+} blob_t;
+
+int fw_take_save(void) { int r = T.save_req; T.save_req = 0; return r; }
+
+int fw_save_blob(uint8_t *dst, int max) {
+    blob_t b; memset(&b, 0, sizeof b);
+    if (max < (int)sizeof b) return 0;
+    b.magic = BLOB_MAGIC; b.version = 1;
+    b.bpm = T.bpm; b.swing = T.swing; b.crunch = T.crunch; b.evolve = T.evolve; b.space = T.space;
+    b.space_size = T.space_size; b.drive = T.drive; b.tone = T.tone; b.release = T.release; b.echo = T.echo;
+    b.pad_tone = T.pad_tone;
+    for (int i = 0; i < L_N; i++) b.lvl[i] = T.lvl[i];
+    b.kit = (uint8_t)T.kit; b.pattern = (uint8_t)T.pattern; b.key = (uint8_t)T.key; b.scale = (uint8_t)T.scale;
+    b.chord_bars = (uint8_t)T.chord_bars; b.patch = (uint8_t)T.patch; b.lock = (uint8_t)T.lock; b.octave = (int8_t)T.octave;
+    b.seed = T.seed;
+    int n = bank_pack(dst + sizeof b, max - (int)sizeof b);
+    if (!n) return 0;
+    b.npat = (uint16_t)(n / (D_N * 4));
+    memcpy(dst, &b, sizeof b);
+    return (int)sizeof b + n;
+}
+
+int fw_load_blob(const uint8_t *src, int n) {
+    blob_t b;
+    if (n < (int)sizeof b) return 0;
+    memcpy(&b, src, sizeof b);
+    if (b.magic != BLOB_MAGIC || b.version != 1 || n < (int)sizeof b + b.npat * D_N * 4) return 0;
+    T.bpm = clampf(b.bpm, 60, 140); T.swing = clampf(b.swing, 0, 1); T.evolve = clampf(b.evolve, 0, 1);
+    T.space = clampf(b.space, 0, 1); T.space_size = clampf(b.space_size, 0, 1); T.drive = clampf(b.drive, 0, 1);
+    T.tone = clampf(b.tone, 0, 1); T.release = clampf(b.release, .05f, 4); T.echo = clampf(b.echo, 0, 1);
+    T.pad_tone = clampf(b.pad_tone, 0, 1);
+    for (int i = 0; i < L_N; i++) T.lvl[i] = clampf(b.lvl[i], 0, 1);
+    if (b.kit < n_kits()) T.kit = b.kit;
+    T.crunch = clampf(b.crunch, 0, 1);
+    if (b.key < 12) T.key = b.key;
+    if (b.scale < n_scales()) T.scale = b.scale;
+    if (b.chord_bars == 1 || b.chord_bars == 2 || b.chord_bars == 4 || b.chord_bars == 8) T.chord_bars = b.chord_bars;
+    if (b.patch < n_patches()) T.patch = b.patch;
+    T.lock = b.lock != 0;
+    if (b.octave >= -2 && b.octave <= 2) T.octave = b.octave;
+    T.seed = b.seed ? b.seed : T.seed;
+    if (b.pattern < n_patterns()) T.pattern = b.pattern;
+    bank_unpack(src + sizeof b, b.npat);
+    return 1;
 }

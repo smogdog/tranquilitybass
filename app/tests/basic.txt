@@ -80,3 +80,12 @@ key 9 up
 key 13 up
 expect peak_db_min -30
 shot pad.png
+# SAVE: writes the mission to the store
+tap SEQ
+wait 50
+key 0 down
+wait 30
+key 0 up
+tap SAVE
+wait 400
+shot saved.png

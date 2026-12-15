@@ -122,10 +122,10 @@ const WASM_B64="__WASM__";
 const ENC_L=[["MASTER","VOLUME","pot"],["SELECT","DIAL",4],["PRESETS","TEMPO",5],["ALGORITHM","SPACE",6]];
 const ENC_R=[["KNOB1","K1",0],["KNOB2","K2",1],["KNOB3","K3",2],["KNOB4","K4",3]];
 const BTNS=[["FX","ORBIT",6],["SEL","SHIFT",9],["ENV","IGNITE",2],["LFO","LIFTOFF",3],["EDIT","KEYS",7],["GLO","MIX",8],
-            ["HOME","MISSION",4],["SAVE","LOCK",10],["ARP","RESEED",11],["SEQ","BEAT",5],["PLAY/STOP","PLAY",0],["REC","FILL",1]];
+            ["HOME","MISSION",4],["SAVE","SAVE",10],["ARP","RESEED",11],["SEQ","BEAT",5],["PLAY/STOP","PLAY",0],["REC","FILL",1]];
 const OCT=[["OCT-","OCT -",12],["OCT+","OCT +",13]];
 const UPL=["OP1","OP2","OP3","OP4","OP5","OP6","PIT","GLO","MONO","POLY",""];
-const VO=["BD","SD","CP","CH","OH","LT","CB","RS","CLR","&lt;","&gt;"];
+const VO=["BD","SD","CP","CH","OH","LB","HB","TB","CLR","&lt;","&gt;"];
 const encHTML=a=>a.map(([p,f,id])=>`<div class="enc${id==='pot'?' pot':''}" tabindex="0" data-e="${id}"><small>${p}</small><i></i><span>${f}</span></div>`).join('');
 const btnHTML=a=>a.map(([p,f,id])=>`<button class="b" data-b="${id}">${f}<small>${p}</small></button>`).join('');
 document.getElementById('encL').innerHTML=encHTML(ENC_L);
@@ -152,7 +152,7 @@ function applyState(st){
   if(st===lastState)return;lastState=st;
   const page=(st>>4)&7;
   const set=(id,cls,on)=>{const e=btn.querySelector(`[data-b="${id}"]`);e.classList.toggle(cls,!!on);};
-  set(0,'go',st&1);set(0,'on',st&2);set(3,'on',st&4);set(10,'on',st&8);set(9,'on',st&128);set(1,'on',st&256);
+  set(0,'go',st&1);set(0,'on',st&2);set(3,'on',st&4);set(9,'on',st&128);set(1,'on',st&256);
   for(let p=0;p<5;p++)set(4+p,'on',page===p);
   const beat=page===1;
   keyEls.forEach(k=>{const lab=k.querySelector('b');if(k.dataset.wi!==undefined)lab.textContent=beat?(+k.dataset.wi+1):'';else{const b=+k.dataset.bi;lab.innerHTML=beat?VO[b]:'';}});
@@ -162,14 +162,17 @@ function b64(s){const bin=atob(s),u=new Uint8Array(bin.length);for(let i=0;i<bin
 const WORKLET=`
 class TQB extends AudioWorkletProcessor{
  constructor(o){super();this.q=[];this.n=0;this.every=Math.round(sampleRate/30);
-  WebAssembly.instantiate(o.processorOptions.wasm,{}).then(r=>{this.x=r.instance.exports;this.x.web_init(sampleRate);this.ready=1;for(const m of this.q)this.x.web_input(...m);this.q=[];});
-  this.port.onmessage=e=>{const m=e.data;if(this.ready)this.x.web_input(m[0],m[1],m[2]);else this.q.push(m);};}
+  WebAssembly.instantiate(o.processorOptions.wasm,{}).then(r=>{this.x=r.instance.exports;this.x.web_init(sampleRate);const sv=o.processorOptions.saved;if(sv&&sv.length<=1024){new Uint8Array(this.x.memory.buffer,this.x.web_blob(),sv.length).set(sv);this.x.web_load(sv.length);}this.ready=1;for(const m of this.q)this.x.web_input(...m);this.q=[];});
+  this.port.onmessage=e=>{const m=e.data;if(m.saved!==undefined){if(this.ready)this.x.web_saved(m.saved);return;}if(this.ready)this.x.web_input(m[0],m[1],m[2]);else this.q.push(m);};}
  process(i,out){const o=out[0];if(!this.ready)return true;const x=this.x,n=o[0].length,mem=x.memory.buffer;
+  const sl=x.web_take_save();if(sl>0)this.port.postMessage({save:new Uint8Array(x.memory.buffer,x.web_blob(),sl).slice()});
   x.web_audio(n);o[0].set(new Float32Array(mem,x.web_L(),n));if(o[1])o[1].set(new Float32Array(mem,x.web_R(),n));
   this.n+=n;if(this.n>=this.every){this.n-=this.every;x.web_draw();const fb=new Uint16Array(mem,x.web_fb(),57600).slice();this.port.postMessage({fb,st:x.web_state()},[fb.buffer]);}
   return true;}}
 registerProcessor('tqb',TQB);`;
 
+function loadSaved(){try{const t=localStorage.getItem('tqb-save');if(!t)return null;const b=atob(t),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u;}catch(e){return null;}}
+function storeSaved(u){try{let s='';for(const c of u)s+=String.fromCharCode(c);localStorage.setItem('tqb-save',btoa(s));return true;}catch(e){return false;}}
 async function start(){
   const bytes=b64(WASM_B64);
   const ctx=new (window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'});
@@ -177,17 +180,18 @@ async function start(){
   try{
     const url=URL.createObjectURL(new Blob([WORKLET],{type:'text/javascript'}));
     await ctx.audioWorklet.addModule(url);
-    const node=new AudioWorkletNode(ctx,'tqb',{numberOfInputs:0,outputChannelCount:[2],processorOptions:{wasm:bytes}});
+    const node=new AudioWorkletNode(ctx,'tqb',{numberOfInputs:0,outputChannelCount:[2],processorOptions:{wasm:bytes,saved:loadSaved()}});
     node.connect(ctx.destination);
-    node.port.onmessage=e=>{paint(e.data.fb);applyState(e.data.st);};
+    node.port.onmessage=e=>{if(e.data.save){node.port.postMessage({saved:storeSaved(e.data.save)?1:0});return;}paint(e.data.fb);applyState(e.data.st);};
     send=(t,id,v)=>node.port.postMessage([t,id,v]);
   }catch(err){
     /* fallback: run the firmware on the main thread */
     const {instance}=await WebAssembly.instantiate(bytes,{});const x=instance.exports;x.web_init(ctx.sampleRate);
+    {const sv=loadSaved();if(sv){new Uint8Array(x.memory.buffer,x.web_blob(),sv.length).set(sv);x.web_load(sv.length);}}
     const sp=ctx.createScriptProcessor(1024,0,2);
     sp.onaudioprocess=e=>{const L=e.outputBuffer.getChannelData(0),R=e.outputBuffer.getChannelData(1);for(let o=0;o<1024;o+=512){x.web_audio(512);const m=x.memory.buffer;L.set(new Float32Array(m,x.web_L(),512),o);R.set(new Float32Array(m,x.web_R(),512),o);}};
     sp.connect(ctx.destination);
-    const loop=()=>{x.web_draw();paint(new Uint16Array(x.memory.buffer,x.web_fb(),57600));applyState(x.web_state());requestAnimationFrame(loop);};loop();
+    const loop=()=>{const sl=x.web_take_save();if(sl>0)x.web_saved(storeSaved(new Uint8Array(x.memory.buffer,x.web_blob(),sl).slice())?1:0);x.web_draw();paint(new Uint16Array(x.memory.buffer,x.web_fb(),57600));applyState(x.web_state());requestAnimationFrame(loop);};loop();
     send=(t,id,v)=>x.web_input(t,id,v);
   }
 }

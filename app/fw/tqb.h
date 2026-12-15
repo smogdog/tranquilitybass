@@ -44,6 +44,11 @@
 #define n_bites      tqb_n_bites
 #define bite_name    tqb_bite_name
 #define bite_active  tqb_bite_active
+#define kit_is_break tqb_kit_is_break
+#define bank_sync    tqb_bank_sync
+#define revert_pattern tqb_revert_pattern
+#define bank_pack    tqb_bank_pack
+#define bank_unpack  tqb_bank_unpack
 
 /* big buffers: the FM-1's .pool RAM region (fm1.toml o2_cflags -DTQB_DEVICE) */
 #if defined(TQB_DEVICE) && !defined(PLAT_HOST)
@@ -109,7 +114,8 @@ typedef struct {
     float bar_phase;               /* 0..1 position inside the bar, for animation */
     int last_quindar;
     float master;                  /* MASTER pot */
-    int bite;                      /* last sound bite fired: the one CAPCOM VOX pitches */              /* frames since a quindar tone, for the lamp */
+    int bite;                      /* last sound bite fired: the one CAPCOM VOX pitches */
+    int save_req;                  /* SAVE pressed: the board layer writes fw_save_blob to flash */              /* frames since a quindar tone, for the lamp */
 } tqb_t;
 
 extern tqb_t T;
@@ -140,6 +146,11 @@ void engine_bite(int i, int drift);
 int n_bites(void);
 const char *bite_name(int i);
 int bite_active(int i);
+int kit_is_break(int k);
+void bank_sync(void);
+void revert_pattern(void);
+int bank_pack(uint8_t *dst, int max);
+void bank_unpack(const uint8_t *src, int npat);
 
 /* the browser build has no libc: tiny replacements (web/build.sh -DTQB_FREESTANDING) */
 #if defined(TQB_FREESTANDING)
