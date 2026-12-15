@@ -36,7 +36,7 @@ holds `tqbass.fwsc`, the file to install. A tag `vX.Y` makes a signed release.
 | ALGORITHM | SPACE (reverb) | | EDIT | KEYS page |
 | KNOB1–4 | K1–K4 (page-specific) | | GLO | MIX page |
 | PLAY/STOP | PLAY | | SEL | SHIFT |
-| REC | FILL (hold) | | SAVE | scale LOCK |
+| REC | FILL (hold) | | SAVE | save the mission (SEL+SAVE: restore the pattern) |
 | ENV | IGNITE | | ARP | RESEED |
 | LFO | LIFTOFF | | OCT−/OCT+ | octave |
 
