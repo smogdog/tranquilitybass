@@ -373,6 +373,7 @@ int n_bites(void) { return TQB_NCLIPS; }
 const char *bite_name(int i) { return TQB_NCLIPS ? TQB_CLIPS[((i % TQB_NCLIPS) + TQB_NCLIPS) % TQB_NCLIPS].name : ""; }
 int bite_active(int i) { for (int k = 0; k < NCV; k++) if (CV[k].on && CV[k].note < 0 && !CV[k].drift && CV[k].c == &TQB_CLIPS[i]) return 1; return 0; }
 
+void engine_seed(uint32_t seed) { T.seed = seed; G.s = seed | 1u; T.next_deg = pick_next(T.chord_deg); }
 void engine_reseed(void) {
     T.seed = T.seed * 1664525u + 1013904223u; G.s = T.seed | 1u;
     T.next_deg = pick_next(T.chord_deg);

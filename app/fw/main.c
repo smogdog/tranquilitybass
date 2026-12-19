@@ -278,7 +278,7 @@ int fw_load_blob(const uint8_t *src, int n) {
     if (b.patch < n_patches()) T.patch = b.patch;
     T.lock = b.lock != 0;
     if (b.octave >= -2 && b.octave <= 2) T.octave = b.octave;
-    T.seed = b.seed ? b.seed : T.seed;
+    if (b.seed) engine_seed(b.seed);   /* the saved mission comes back too */
     if (b.pattern < n_patterns()) T.pattern = b.pattern;
     bank_unpack(src + sizeof b, b.npat);
     int at = (int)sizeof b + b.npat * D_N * 4;

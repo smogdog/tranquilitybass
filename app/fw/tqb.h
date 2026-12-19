@@ -30,6 +30,7 @@
 #define engine_note  tqb_engine_note
 #define engine_ignite tqb_engine_ignite
 #define engine_reseed tqb_engine_reseed
+#define engine_seed tqb_engine_seed
 #define n_kits       tqb_n_kits
 #define n_patterns   tqb_n_patterns
 #define n_scales     tqb_n_scales
@@ -144,6 +145,7 @@ void engine_init(void);
 void engine_note(int note, int on);
 void engine_ignite(void);
 void engine_reseed(void);
+void engine_seed(uint32_t seed);
 int  n_kits(void), n_patterns(void), n_scales(void), n_patches(void);
 void toast(const char *s);
 float drum_level(int v);
