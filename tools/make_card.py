@@ -87,12 +87,12 @@ def front(c):
     font(c, "DM Sans", 6.5)
     txt(c, "Upper keys: transmissions · lower keys: play / steps", 4, 46.0, K_)
     txt(c, "KNOB1-4 follow the page on screen · SAVE keeps all", 4, 50.3, K_)
-    font(c, "DM Sans", 6); txt(c, "FW 0.7", W - 4, 50.3, OR_, 2)
+    font(c, "DM Sans", 6); txt(c, "FW 0.8", W - 4, 50.3, OR_, 2)
 
 def back(c):
     head(c, "PAGES", 4, 3.6)
     pages = [("MISSION", "key scale evolve pace"), ("BEAT", "voice kit swing crunch"),
-             ("ORBIT", "drone pads pulse comms"), ("KEYS", "sound tone release echo"), ("MIX", "drums bass keys drive")]
+             ("ORBIT", "SEL layer, K1-4 shape"), ("KEYS", "sound tone release echo"), ("MIX", "drums bass keys drive")]
     for i, (p, d) in enumerate(pages):
         y = 11.6 + i * 4.0
         font(c, "DM Sans", 7, True); txt(c, p, 4, y, OR_)

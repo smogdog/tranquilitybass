@@ -31,6 +31,11 @@ wait 100
 expect page 2
 turn K1 5
 wait 200
+turn SELECT 2
+turn K3 -10
+turn K4 8
+turn ALGO 10
+wait 2000
 shot orbit.png
 tap EDIT
 wait 50

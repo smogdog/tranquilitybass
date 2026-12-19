@@ -278,7 +278,8 @@ def page_manual(c):
         ("PAGES  (KNOB1-4 CHANGE WITH THE PAGE)", [
             "HOME  MISSION: key, scale, evolve, pace (bars per chord). DIAL: pad brightness.",
             "SEQ  BEAT: voice, kit, swing, crunch. DIAL: pattern.",
-            "FX  ORBIT: drone, pads, pulse, comms. DIAL: evolve.",
+            "FX  ORBIT: SELECT picks a layer. K1 level, K2-K4 shape it. ALGORITHM = gravity.",
+            "   DRONE interval colour breath / PADS tone drift swell / PULSE density rate timbre / COMMS static chatter tune.",
             "EDIT  KEYS: sound, tone, release, echo. DIAL: scale lock on/off.",
             "GLO  MIX: drums, bass, keys, drive. DIAL: reverb size.",
             "Always: PRESETS = tempo, ALGORITHM = space (reverb), MASTER = volume."]),

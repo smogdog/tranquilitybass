@@ -29,6 +29,9 @@ void fw_init(float sr) {
     T.space = .5f; T.space_size = .6f; T.drive = .2f;
     T.patch = 0; T.octave = 0; T.lock = 1; T.tone = .55f; T.release = 1.f; T.echo = .3f;
     T.pad_tone = .5f; T.page = PG_MISSION; T.boot = 90;
+    T.dr_int = 0; T.dr_color = .5f; T.dr_breath = .45f; T.pd_drift = .35f; T.pd_swell = .35f;
+    T.pl_dens = .55f; T.pl_rate = 1; T.pl_timbre = .3f; T.cm_static = .5f; T.cm_chatter = .4f; T.cm_tune = .4f;
+    T.gravity = .5f;
     T.master = 0.9f;
     key_tables();
     engine_init();
@@ -124,6 +127,7 @@ void fw_input(int type, int id, int val) {
     if (type == TQ_IN_ENC) {
         int d = val;
         if (id == TQ_ENC_TEMPO) { T.bpm = clampf(T.bpm + d * (T.shift ? 0.1f : 1.f), 60.f, 140.f); toast_ki("TEMPO", (int)(T.bpm + .5f), " BPM"); return; }
+        if (id == TQ_ENC_SPACE && T.page == PG_ORBIT) { T.gravity = nudge(T.gravity, d, .02f); toast_ki("GRAVITY", (int)(T.gravity * 100 + .5f), "%"); return; }
         if (id == TQ_ENC_SPACE) { T.space = nudge(T.space, d, .02f); toast_ki("SPACE", (int)(T.space * 100 + .5f), "%"); return; }
         switch (T.page) {
         case PG_MISSION:
@@ -141,8 +145,28 @@ void fw_input(int type, int id, int val) {
             if (id == TQ_ENC_DIAL) { load_pattern(wrap(T.pattern + d, n_patterns())); toast(pattern_name(T.pattern)); }
             break;
         case PG_ORBIT:
-            if (id >= TQ_ENC_K1 && id <= TQ_ENC_K4) { int l = L_DRONE + id; T.lvl[l] = nudge(T.lvl[l], d, .02f); }
-            if (id == TQ_ENC_DIAL) T.evolve = nudge(T.evolve, d, .02f);
+            if (id == TQ_ENC_DIAL) {
+                static const char *LN[4] = { "DRONE", "PADS", "PULSE", "COMMS" };
+                T.orb_focus = wrap(T.orb_focus + (d > 0 ? 1 : -1), 4); toast(LN[T.orb_focus]);
+            }
+            if (id == TQ_ENC_K1) { int l = L_DRONE + T.orb_focus; T.lvl[l] = nudge(T.lvl[l], d, .02f); }
+            if (id >= TQ_ENC_K2 && id <= TQ_ENC_K4) {
+                int k = id - TQ_ENC_K2;
+                switch (T.orb_focus) {
+                case 0: if (k == 0) T.dr_int = wrap(T.dr_int + (d > 0 ? 1 : -1), 6);
+                        if (k == 1) T.dr_color = nudge(T.dr_color, d, .02f);
+                        if (k == 2) T.dr_breath = nudge(T.dr_breath, d, .02f); break;
+                case 1: if (k == 0) T.pad_tone = nudge(T.pad_tone, d, .02f);
+                        if (k == 1) T.pd_drift = nudge(T.pd_drift, d, .02f);
+                        if (k == 2) T.pd_swell = nudge(T.pd_swell, d, .02f); break;
+                case 2: if (k == 0) T.pl_dens = nudge(T.pl_dens, d, .02f);
+                        if (k == 1) { T.pl_rate += d > 0 ? 1 : -1; if (T.pl_rate < 0) T.pl_rate = 0; if (T.pl_rate > 3) T.pl_rate = 3; }
+                        if (k == 2) T.pl_timbre = nudge(T.pl_timbre, d, .02f); break;
+                default: if (k == 0) T.cm_static = nudge(T.cm_static, d, .02f);
+                        if (k == 1) T.cm_chatter = nudge(T.cm_chatter, d, .02f);
+                        if (k == 2) T.cm_tune = nudge(T.cm_tune, d, .02f); break;
+                }
+            }
             break;
         case PG_KEYS:
             if (id == TQ_ENC_K1) { T.patch = wrap(T.patch + d, n_patches()); toast(patch_name(T.patch)); }
@@ -205,6 +229,9 @@ typedef struct {
     uint32_t seed;
 } blob_t;
 
+#define EXT_MAGIC 0x3242524Fu   /* "ORB2" */
+typedef struct { uint32_t magic; uint8_t dr_int, pl_rate, pad[2]; float f[10]; } ext_t;
+
 int fw_take_save(void) { int r = T.save_req; T.save_req = 0; return r; }
 
 int fw_save_blob(uint8_t *dst, int max) {
@@ -222,7 +249,15 @@ int fw_save_blob(uint8_t *dst, int max) {
     if (!n) return 0;
     b.npat = (uint16_t)(n / (D_N * 4));
     memcpy(dst, &b, sizeof b);
-    return (int)sizeof b + n;
+    int len = (int)sizeof b + n;
+    ext_t e; memset(&e, 0, sizeof e);
+    if (len + (int)sizeof e <= max) {
+        e.magic = EXT_MAGIC; e.dr_int = (uint8_t)T.dr_int; e.pl_rate = (uint8_t)T.pl_rate;
+        e.f[0] = T.dr_color; e.f[1] = T.dr_breath; e.f[2] = T.pd_drift; e.f[3] = T.pd_swell; e.f[4] = T.pl_dens;
+        e.f[5] = T.pl_timbre; e.f[6] = T.cm_static; e.f[7] = T.cm_chatter; e.f[8] = T.cm_tune; e.f[9] = T.gravity;
+        memcpy(dst + len, &e, sizeof e); len += (int)sizeof e;
+    }
+    return len;
 }
 
 int fw_load_blob(const uint8_t *src, int n) {
@@ -246,5 +281,16 @@ int fw_load_blob(const uint8_t *src, int n) {
     T.seed = b.seed ? b.seed : T.seed;
     if (b.pattern < n_patterns()) T.pattern = b.pattern;
     bank_unpack(src + sizeof b, b.npat);
+    int at = (int)sizeof b + b.npat * D_N * 4;
+    ext_t e;
+    if (n >= at + (int)sizeof e) {               /* 0.8+: the ORBIT layers' controls */
+        memcpy(&e, src + at, sizeof e);
+        if (e.magic == EXT_MAGIC) {
+            T.dr_int = e.dr_int % 6; T.pl_rate = e.pl_rate & 3;
+            float *f[10] = { &T.dr_color, &T.dr_breath, &T.pd_drift, &T.pd_swell, &T.pl_dens, &T.pl_timbre,
+                             &T.cm_static, &T.cm_chatter, &T.cm_tune, &T.gravity };
+            for (int i = 0; i < 10; i++) *f[i] = clampf(e.f[i], 0, 1);
+        }
+    }
     return 1;
 }

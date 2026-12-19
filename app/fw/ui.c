@@ -272,22 +272,33 @@ static void draw_orbit(knob_t *kn) {
         prev = y;
     }
     char b[24], *p;
-    p = put_s(b, "EVOLVE "); pct(p, T.evolve); text(b, 234, top + 3, C_H, 1, 2);
+    p = put_s(b, "GRAVITY "); pct(p, T.gravity); text(b, 234, top + 3, C_H, 1, 2);
+    p = put_s(b, "EVOLVE "); pct(p, T.evolve); text(b, 6, top + 3, C_M, 1, 0);
     static const char *N[4] = { "DRN", "PAD", "PLS", "COM" };
     for (int i = 0; i < 4; i++) {
-        int l = L_DRONE + i, x = 2 + i * 60, y = 96, fh = 74;
-        text(N[i], x + 28, y, C_H, 2, 1);
+        int l = L_DRONE + i, x = 2 + i * 60, y = 96, fh = 74, f = i == T.orb_focus;
+        if (f) { box(x, y - 3, 58, fh + 23, C_O); }
+        text(N[i], x + 28, y, f ? C_W : C_M, 2, 1);
         rect(x + 8, y + 18, 26, fh, C_DD);
         dither(x + 8, y + 18, 26, fh, 3, C_D);
         int fill = (int)(T.lvl[l] * fh);
-        dither(x + 8, y + 18 + fh - fill, 26, fill, 10, C_M);
-        rect(x + 5, y + 16 + fh - fill, 32, 5, C_O);
+        dither(x + 8, y + 18 + fh - fill, 26, fill, f ? 12 : 8, f ? C_O : C_M);
+        rect(x + 5, y + 16 + fh - fill, 32, 5, f ? C_W : C_O);
         meter_v(x + 40, y + 18, 8, fh, T.meter[l], 14);
     }
-    kn[0].k = "DRONE"; pct(kn[0].v, T.lvl[L_DRONE]);
-    kn[1].k = "PADS"; pct(kn[1].v, T.lvl[L_PADS]);
-    kn[2].k = "PULSE"; pct(kn[2].v, T.lvl[L_PULSE]);
-    kn[3].k = "COMMS"; pct(kn[3].v, T.lvl[L_COMMS]);
+    static const char *IVN[6] = { "5TH", "4TH", "OCT", "UNI", "MIN3", "MIN7" };
+    static const char *RTN[4] = { "1/4", "1/8", "1/16", "1/8T" };
+    kn[0].k = "LEVEL"; pct(kn[0].v, T.lvl[L_DRONE + T.orb_focus]);
+    switch (T.orb_focus) {
+    case 0: kn[1].k = "INTERVAL"; put_s(kn[1].v, IVN[T.dr_int % 6]);
+            kn[2].k = "COLOR"; pct(kn[2].v, T.dr_color); kn[3].k = "BREATH"; pct(kn[3].v, T.dr_breath); break;
+    case 1: kn[1].k = "TONE"; pct(kn[1].v, T.pad_tone);
+            kn[2].k = "DRIFT"; pct(kn[2].v, T.pd_drift); kn[3].k = "SWELL"; pct(kn[3].v, T.pd_swell); break;
+    case 2: kn[1].k = "DENSITY"; pct(kn[1].v, T.pl_dens);
+            kn[2].k = "RATE"; put_s(kn[2].v, RTN[T.pl_rate & 3]); kn[3].k = "TIMBRE"; pct(kn[3].v, T.pl_timbre); break;
+    default: kn[1].k = "STATIC"; pct(kn[1].v, T.cm_static);
+            kn[2].k = "CHATTER"; pct(kn[2].v, T.cm_chatter); kn[3].k = "TUNE"; pct(kn[3].v, T.cm_tune); break;
+    }
 }
 
 /* ---------- KEYS: the patch name, the bite, the keybed ---------- */

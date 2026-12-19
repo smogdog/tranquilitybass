@@ -116,7 +116,15 @@ typedef struct {
     float master;                  /* MASTER pot */
     int bite;                      /* last sound bite fired: the one CAPCOM VOX pitches */
     int save_req;
-    int load, voices;              /* the audio load (board), key voices allowed */                  /* SAVE pressed: the board layer writes fw_save_blob to flash */              /* frames since a quindar tone, for the lamp */
+    int load, voices;              /* the audio load (board), key voices allowed */
+    /* ORBIT: the generative layers' own controls (SELECT picks the layer, KNOB2-4 shape it) */
+    int orb_focus;                 /* 0 drone, 1 pads, 2 pulse, 3 comms */
+    int dr_int, pl_rate;           /* drone's second note (interval), pulse rate */
+    float dr_color, dr_breath;     /* drone: dark..bright drawbars, how much and how fast it breathes */
+    float pd_drift, pd_swell;      /* pads: detune and filter wander, how slowly chords fade in and out */
+    float pl_dens, pl_timbre;      /* pulse: how many notes, soft..glass..metal */
+    float cm_static, cm_chatter, cm_tune;   /* comms: noise, how often voices and blips come, the radio's band */
+    float gravity;                 /* ALGORITHM on ORBIT: light (airy, bright, long space) .. heavy (dark, slow, deep) */                  /* SAVE pressed: the board layer writes fw_save_blob to flash */              /* frames since a quindar tone, for the lamp */
 } tqb_t;
 
 extern tqb_t T;

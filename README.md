@@ -42,6 +42,20 @@ holds `tqbass.fwsc`, the file to install. A tag `vX.Y` makes a signed release.
 
 Keybed F..G: the 16 lower keys are notes (steps 1–16 on the BEAT page). The 11 upper keys are sharps. On the BEAT page, OP1–OP6, PIT and GLO select BD SD CP CH OH LT CB RS, MONO clears the row, and POLY and the last key step through patterns.
 
+
+### ORBIT: shaping the soundscape
+
+On the ORBIT page, SELECT picks a layer and the screen frames it. K1 sets its level, K2–K4 shape it.
+ALGORITHM turns into **GRAVITY** here: low is weightless (pulse up an octave, brighter, longer space, faster drift),
+high is heavy (a sub under the drone, darker, slower, shorter tail). SAVE keeps all of it.
+
+| Layer | K2 | K3 | K4 |
+|---|---|---|---|
+| DRONE | INTERVAL (5th, 4th, oct, unison, min3, min7) | COLOR dark–bright | BREATH depth and speed |
+| PADS | TONE | DRIFT detune and filter wander | SWELL chord fade time |
+| PULSE | DENSITY | RATE 1/4, 1/8, 1/16, 1/8T | TIMBRE soft–glass–metal |
+| COMMS | STATIC | CHATTER voices and blips | TUNE the radio band |
+
 ## Platform contract
 
 A port only has to call four functions:

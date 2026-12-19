@@ -326,7 +326,8 @@ static int scale_note_from(int base_midi, int deg) { return base_midi + deg_semi
 
 static void pads_retarget(void) {
     /* release sounding voices, start the new chord */
-    for (int i = 0; i < NPAD; i++) if (PAD[i].on) { PAD[i].tgt = 0; PAD[i].ac = tcoef(3.5f); PAD[i].on = 0; }
+    float att = .5f * exp2_f(T.pd_swell * 4.5f);                       /* SWELL: .5 s .. 11 s */
+    for (int i = 0; i < NPAD; i++) if (PAD[i].on) { PAD[i].tgt = 0; PAD[i].ac = tcoef(att * 2.2f); PAD[i].on = 0; }
     int d = T.chord_deg, tones[4];
     tones[0] = d; tones[1] = d + 2; tones[2] = d + 4; tones[3] = T.evolve > 0.45f ? d + 6 : d + 7;
     if (T.evolve > 0.75f && rng_f(&G) < 0.5f) tones[2] = d + 8;   /* add9 shimmer */
@@ -338,7 +339,7 @@ static void pads_retarget(void) {
         int best = 0; float lo = 9;
         for (int i = 0; i < NPAD; i++) if (!PAD[i].on && PAD[i].amp < lo) { lo = PAD[i].amp; best = i; }
         pad_t *p = &PAD[best];
-        p->on = 1; p->note = (float)m; p->f = mtof((float)m); p->tgt = 1; p->ac = tcoef(1.6f + 0.8f * rng_f(&G));
+        p->on = 1; p->note = (float)m; p->f = mtof((float)m); p->tgt = 1; p->ac = tcoef(att * (.8f + .5f * rng_f(&G)));
         if (p->amp < 0.001f) { p->ph = rng_f(&G); p->ph2 = rng_f(&G); }
     }
 }
@@ -346,7 +347,9 @@ static void pads_retarget(void) {
 static void pulse_hit(int midi, float vel) {
     pls_t *p = &PLS[pls_rr]; pls_rr = (pls_rr + 1) % NPLS;
     p->f = mtof((float)midi); p->ph = 0; p->mph = 0; p->amp = vel; p->ac = dcoef(.55f);
-    p->idx = 2.6f + 1.5f * T.evolve; p->ic = dcoef(.12f); p->ratio = T.evolve > 0.6f ? 3.0f : 2.0f;
+    static const float RATIO[6] = { 1.f, 2.f, 3.f, 3.5f, 4.f, 7.07f };     /* TIMBRE: soft .. glass .. metal */
+    p->ratio = RATIO[(int)(clampf(T.pl_timbre, 0.f, 1.f) * 5.99f)];
+    p->idx = 1.6f + 3.5f * T.pl_timbre + .8f * T.evolve; p->ic = dcoef(.08f + .1f * (1.f - T.pl_timbre));
 }
 
 static void bass_hit(int midi, float vel, int len_steps) {
@@ -460,21 +463,22 @@ static void on_step(int s) {
         bass_hit(root, T.pat[D_KICK][s] == 2 ? 1.f : .8f, 3);
     }
     /* --- pulse ostinato (8ths, 16ths when restless) --- */
-    int sixteenth = T.evolve > 0.65f;
-    if ((sixteenth || (s % 2) == 0) && T.lvl[L_PULSE] > 0) {
-        float dens = 0.30f + 0.65f * T.evolve;
+    int on_rate = T.pl_rate == 0 ? (s % 4) == 0 : T.pl_rate == 1 ? (s % 2) == 0 : T.pl_rate == 2 ? 1 : (s % 3) == 0;
+    if (on_rate && T.lvl[L_PULSE] > 0) {
+        float dens = clampf((.05f + .95f * T.pl_dens) * (.7f + .6f * T.evolve) * (1.2f - .4f * T.gravity), 0.f, 1.f);
         if (rng_f(&G) < dens || s == 0) {
             static const int ARP[8] = { 0, 2, 4, 7, 4, 2, 9, 4 };
             int d = T.chord_deg + ARP[arp_i++ & 7];
             int m = scale_note_from(60 + T.key, d); while (m > 86) m -= 12;
+            if (T.gravity < .25f) m += 12; else if (T.gravity > .75f) m -= 12;   /* gravity: up into the air, down to the ground */
             pulse_hit(m, (s % 4 == 0 ? .7f : .45f) * (.8f + .2f * rng_f(&G)));
         }
     }
     /* --- a transmission drifts in through the comms --- */
-    if (s == 0 && bar_in_phrase == 4 && rng_f(&G) < T.lvl[L_COMMS] * (0.3f + 0.6f * T.evolve))
+    if (s == 0 && (bar_in_phrase == 4 || (T.cm_chatter > .7f && bar_in_phrase == 0)) && rng_f(&G) < T.lvl[L_COMMS] * (0.3f + 0.6f * T.evolve) * 2.5f * T.cm_chatter)
         engine_bite((int)(rng_f(&G) * 64), 1);
     /* --- telemetry blips --- */
-    if (rng_f(&G) < 0.03f + 0.06f * T.evolve) blip(1200.f + 2400.f * rng_f(&G), .03f + .03f * rng_f(&G), .2f);
+    if (rng_f(&G) < (0.03f + 0.06f * T.evolve) * 2.5f * T.cm_chatter) blip(1200.f + 2400.f * rng_f(&G), .03f + .03f * rng_f(&G), .2f);
 }
 
 /* ====================================================================== */
@@ -601,12 +605,15 @@ void fw_audio(float *Lo, float *Ro, int n) {
     /* per-block parameter smoothing */
     float lvl[L_N]; for (int i = 0; i < L_N; i++) lvl[i] = T.mute[i] ? 0 : T.lvl[i];
     const kit_t *kit = &KITS[T.kit]; (void)kit;
-    float pad_g = svf_g(350.f + 2600.f * T.pad_tone * T.pad_tone, sr);
+    float gm = (T.gravity - .5f) * 2.f;                 /* -1 weightless .. +1 heavy */
+    float grav_cut = exp2_f(-.9f * gm), grav_lfo = exp2_f(-.8f * gm);
+    float pad_g = svf_g((350.f + 2600.f * T.pad_tone * T.pad_tone) * grav_cut, sr);
     float key_cut = 180.f + 7000.f * T.tone * T.tone;
     float dly_len = 3.f * step_len; while (dly_len > DLY_MAX - 2) dly_len *= 0.5f;   /* slow tempos: half the time */
-    float rt = 2.5f + 14.f * T.space_size;
+    float rt = (2.5f + 14.f * T.space_size) * exp2_f(-.7f * gm);
     for (int i = 0; i < 4; i++) rv_g[i] = exp2_f(-3.f * 3.321928f * (float)rv_len[i] * inv / rt);
-    float pad_lfo_inc = 0.07f * inv;
+    float pad_lfo_inc = 0.07f * exp2_f((T.pd_drift - .35f) * 3.f) * grav_lfo * inv;
+    float pad_det = .001f + .012f * T.pd_drift, pad_lfo_d = .05f + .5f * T.pd_drift;
     static float pad_lfo;
     float drv = 1.f + T.drive * 2.5f;
     float vol = T.master * T.master;
@@ -652,28 +659,33 @@ void fw_audio(float *Lo, float *Ro, int n) {
             static const float H[6] = { 1, 2, 3, 4, 6, 8 };
             static const float HA[6] = { 1.f, .55f, .32f, .22f, .12f, .07f };
             static const float HR[6] = { .031f, .047f, .023f, .061f, .037f, .053f };
-            float f0 = mtof(36.f + T.key), f1 = f0 * 1.4983f;
+            static const float IV[6] = { 1.4983f, 1.3348f, 2.f, 1.0058f, 1.1892f, 1.7818f };   /* 5th 4th oct unison m3 m7 */
+            float f0 = mtof(36.f + T.key), f1 = f0 * IV[T.dr_int % 6];
             drone_ph[0] += f0 * inv; if (drone_ph[0] >= 1) drone_ph[0] -= 1;
             drone_ph[1] += f1 * inv; if (drone_ph[1] >= 1) drone_ph[1] -= 1;
+            float dep = .25f + .67f * T.dr_breath, brate = exp2_f((T.dr_breath - .45f) * 4.f) * grav_lfo * (0.5f + T.evolve);
+            float col = clampf(T.dr_color - .25f * gm, 0.f, 1.f);
             for (int h = 0; h < 6; h++) {
-                drone_lfo[h] += HR[h] * inv * (0.5f + T.evolve); if (drone_lfo[h] >= 1) drone_lfo[h] -= 1;
-                float a = HA[h] * (0.45f + 0.55f * (0.5f + 0.5f * sin01(drone_lfo[h])));
+                drone_lfo[h] += HR[h] * inv * brate; if (drone_lfo[h] >= 1) drone_lfo[h] -= 1;
+                float cw = lerpf(1.2f - .2f * h, .4f + .5f * h, col) / (.8f + .15f * h);   /* COLOR: dark .. bright */
+                float a = HA[h] * cw * (1.f - dep + dep * (0.5f + 0.5f * sin01(drone_lfo[h])));
                 dn += a * (sin01(drone_ph[0] * H[h]) + 0.6f * sin01(drone_ph[1] * H[h]));
             }
+            if (gm > 0) dn += sin01(drone_ph[0] * .5f) * gm * .7f;   /* heavy: a sub an octave below */
             dn *= 0.13f * lvl[L_DRONE];
         }
 
         /* ---- pads ---- */
         float pd = 0;
         pad_lfo += pad_lfo_inc; if (pad_lfo >= 1) pad_lfo -= 1;
-        float pg = pad_g * (0.8f + 0.2f * sin01(pad_lfo));
+        float pg = pad_g * (1.f - pad_lfo_d * (.5f - .5f * sin01(pad_lfo)));   /* stays above zero */
         for (int v = 0; v < NPAD; v++) {
             pad_t *p = &PAD[v];
             p->amp += (p->tgt - p->amp) * p->ac;
             if (p->amp < 1e-4f && !p->on) continue;
             float dt = p->f * inv;
-            p->ph += dt * 1.0041f; if (p->ph >= 1) p->ph -= 1;
-            p->ph2 += dt * 0.9959f; if (p->ph2 >= 1) p->ph2 -= 1;
+            p->ph += dt * (1.f + pad_det); if (p->ph >= 1) p->ph -= 1;
+            p->ph2 += dt * (1.f - pad_det); if (p->ph2 >= 1) p->ph2 -= 1;
             float s = saw_blep(p->ph, dt) + saw_blep(p->ph2, dt);
             svf_out o = svf_run(&p->flt, s, pg, 1.1f);
             pd += o.lp * p->amp;
@@ -700,9 +712,10 @@ void fw_audio(float *Lo, float *Ro, int n) {
                 comms_fv = (rng_b(&R)) * 600.f;
             }
             comms_amp += (comms_tgt - comms_amp) * 0.0004f;
-            comms_fc = clampf(comms_fc + comms_fv * inv, 500.f, 3200.f);
+            float clo = 250.f * exp2_f(T.cm_tune * 3.f);                   /* TUNE: the radio's band */
+            comms_fc = clampf(comms_fc + comms_fv * inv, clo, clo * 6.4f);
             svf_out o = svf_run(&comms_f, rng_b(&R), svf_g(comms_fc, sr), 0.25f);
-            cm = o.bp * comms_amp * 0.16f;
+            cm = o.bp * comms_amp * 0.16f * 2.f * T.cm_static;
         }
         if (blip_amp > 1e-4f) {
             blip_ph += blip_f * inv; if (blip_ph >= 1) blip_ph -= 1;
