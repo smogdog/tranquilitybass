@@ -98,6 +98,8 @@ static const kit_t KITS[] = {
     { "DMX",     56, 210, .030f, .38f, 2.2f, .45f,  200, .07f, .24f, 1.0f, 2200, 1.15f, .035f, .22f, .20f, 120, 0.15f, .10f, 0 },
     { "SP12",    52, 170, .035f, .55f, 2.8f, .30f,  170, .10f, .26f, .95f, 1200, 0.92f, .050f, .28f, .18f, 95,  0.65f, .35f, 0 },
     { "LINN",    60, 190, .028f, .42f, 1.9f, .35f,  210, .06f, .21f, .90f, 1800, 1.08f, .040f, .26f, .19f, 130, 0.08f, .20f, 0 },
+    /* HEAVY: a long, saturated sub kick that drops a long way, a fat low snare, dark hats, deep toms */
+    { "HEAVY",   38, 175, .060f, 1.6f, 3.4f, .28f,  150, .12f, .30f, .85f, 850,  0.78f, .060f, .40f, .24f, 68,  0.10f, .25f, 0 },
 };
 int n_kits(void) { return (int)(sizeof KITS / sizeof KITS[0]); }
 int kit_is_break(int k) { return KITS[k].brk; }
@@ -161,7 +163,24 @@ static const pat_t PATS[] = {
     { "SILENT RUNNING", {
         "................", "................", "................", "................",
         "................", "................", "................", "................" } },
+    /* the deep end: half-time, sub booms and rolls, made for the HEAVY kit (after SILENT RUNNING, so saved banks still line up) */
+    { "EVENT HORIZON", {      /* half-time: the snare lands on 3 */
+        "X.........x.....", "........X.......", "........x.......", "x.x.x.x.x.x.x.x.",
+        "..............x.", "......x.........", "................", "................" } },
+    { "BLACK HOLE", {         /* few hits, all of them heavy */
+        "X......X..X.....", "....X.......X...", "................", "x...x...x...x...",
+        "................", "...........x..x.", "................", "..g.......g....." } },
+    { "GRAVITY WELL", {       /* sub kick with hat rolls */
+        "X.....X.X......x", "........X.......", "........X.......", "x.x.xxx.x.x.xxxx",
+        "................", "................", "................", "................" } },
+    { "DARK SIDE", {          /* heavy boom bap, the kick doubles up */
+        "X..X......X..X..", "....X.......X...", "....x.......x...", "x.x.x.x.x.x.x.x.",
+        "......x.........", "................", "................", ".g.......g......" } },
+    { "METEOR STRIKE", {      /* hits like a falling rock */
+        "X.X.......XX....", "....X.......X..g", "....X.......X...", "xxxxxxxxxxxxxxxx",
+        "................", "..............xx", "................", "................" } },
 };
+#define PAT_SILENT 17
 int n_patterns(void) { return (int)(sizeof PATS / sizeof PATS[0]); }
 const char *pattern_name(int p) { return PATS[p].name; }
 /* the pattern bank: every pattern can be edited, and SAVE keeps the edits (fw_save_blob) */
@@ -434,7 +453,7 @@ static void on_step(int s) {
     /* --- drums --- */
     int kick_now = 0;
     if (T.playing) {
-        int fill = T.fill_held || (bar_in_phrase == 7 && T.evolve > 0.3f && T.pattern != n_patterns() - 1);
+        int fill = T.fill_held || (bar_in_phrase == 7 && T.evolve > 0.3f && T.pattern != PAT_SILENT);
         for (int v = 0; v < D_N; v++) {
             int st = T.pat[v][s];
             float vel = st == 2 ? 1.f : st == 1 ? .72f : st == 3 ? .33f : 0.f;
