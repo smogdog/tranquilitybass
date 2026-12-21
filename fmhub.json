@@ -1,9 +1,9 @@
 {
-  "what": "An 80s hip hop drum machine playing inside a generative space score. Break-style synth kits and 18 patterns under a drone, pads, an FM pulse and radio comms that you shape and bend with GRAVITY. Apollo transmissions play from the upper keys, melody from the rest.",
+  "what": "Born of a lifelong love for Apollo and the 80s hip hop I grew up on: a drum machine with breakbeat-style kits playing inside a generative space score. Real NASA transmissions on the upper keys, and a drone, pads, pulse and radio comms you bend with GRAVITY.",
   "displayname": "Tranquility Bass",
   "author": "Hans G. Meier (smogdog)",
   "kinds": "groove",
-  "image": "app/docs/img/screen-mission.png",
+  "image": "app/docs/img/cover.png",
   "color": "#FF8A1F",
   "sounds": "public domain: NASA historical sounds, nasa.gov/historical-sounds",
   "play": "https://smogdog.github.io/tranquilitybass/emu/",
