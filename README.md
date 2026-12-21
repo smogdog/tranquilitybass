@@ -1,7 +1,7 @@
 # Tranquility Bass — firmware for the M-VAVE FM-1
 
 80s boom-bap drum machine + generative space ambient + playable keys.
-Version 0.6.0: breakbeat kit and patterns, SAVE, darker organ, alien choir.
+Version 0.9.0: the HEAVY kit (deep sub kick with a sidechain pump) and five deep patterns. 0.8: ORBIT shaping and GRAVITY.
 
 ## What's in here
 

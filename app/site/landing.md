@@ -4,7 +4,7 @@
 
 Born of a lifelong love for Apollo and the 80s hip hop I grew up on.
 Tranquility Bass turns the M-VAVE FM-1 into a drum machine that plays inside a space score. Synthesized breakbeat, 808, DMX,
-SP12 and Linn-style kits run with swing and 12-bit crunch under a generative ambient of organ drone, slow pads, an FM pulse and
+SP12, Linn-style and a deep HEAVY kit run with swing and 12-bit crunch under a generative ambient of organ drone, slow pads, an FM pulse and
 radio comms with NASA's Quindar tones. IGNITE fires a swell, LIFTOFF starts an endless riser, and the keys play
 melody locked to the song's scale.
 

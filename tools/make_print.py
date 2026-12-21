@@ -292,7 +292,8 @@ def page_manual(c):
                    "OP1 to GLO pick the voice (green on the stickers), MONO clears the row, POLY and the last key step "
                    "through the patterns. Hold REC for a fill."]),
         ("KITS", ["BREAKS (a drummer: loose timing, laid-back snare, bongos, tambourine, vinyl dust), 808, DMX, SP12, "
-                  "LINN. Crunch is the 12-bit sampler grit."]),
+                  "LINN, HEAVY (a long sub kick that pumps the low end; try EVENT HORIZON, BLACK HOLE, GRAVITY WELL, "
+                  "DARK SIDE, METEOR STRIKE). Crunch is the 12-bit sampler grit."]),
         ("BREAKS AT THEIR TEMPO", ["LAUNCH WINDOW 112 · BONGO MOON 116 · FUNKY CAPCOM 100 · HOT RE-ENTRY 108 · "
                                    "SEA OF FUNK 98 · ZERO G SHUFFLE 94 · MOONWALK 86 · COUNTDOWN FUNK 104. "
                                    "And BOOM BAP, ELECTRO, ROCK BOX, SPACE BREAK, LUNAR, GOLDEN ERA, PLANET FUNK, "
