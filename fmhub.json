@@ -7,5 +7,6 @@
   "color": "#FF8A1F",
   "sounds": "public domain: NASA historical sounds, nasa.gov/historical-sounds",
   "play": "https://smogdog.github.io/tranquilitybass/emu/",
-  "cheat": "https://smogdog.github.io/tranquilitybass/tranquility-bass-card.pdf"
+  "cheat": "https://smogdog.github.io/tranquilitybass/tranquility-bass-card.pdf",
+  "verify": "hub-39bd2245"
 }
