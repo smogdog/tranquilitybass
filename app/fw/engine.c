@@ -90,6 +90,7 @@ typedef struct {
     float c_dec, t_f, crunch;
     float human;   /* timing and velocity looseness: 0 machine, 1 a drummer */
     int brk;       /* 1: the acoustic break kit (bongos, tambourine instead of tom, bell, rim) */
+    float duck;    /* how far the kick pushes the bass, drone and pads down (a sidechain pump) */
 } kit_t;
 static const kit_t KITS[] = {
     /* name     f0   f1    pdec  dec   drive click | tone tdec  dec   noise hp   | htune cdec  odec | clap tom  crunch */
@@ -99,7 +100,7 @@ static const kit_t KITS[] = {
     { "SP12",    52, 170, .035f, .55f, 2.8f, .30f,  170, .10f, .26f, .95f, 1200, 0.92f, .050f, .28f, .18f, 95,  0.65f, .35f, 0 },
     { "LINN",    60, 190, .028f, .42f, 1.9f, .35f,  210, .06f, .21f, .90f, 1800, 1.08f, .040f, .26f, .19f, 130, 0.08f, .20f, 0 },
     /* HEAVY: a long, saturated sub kick that drops a long way, a fat low snare, dark hats, deep toms */
-    { "HEAVY",   38, 175, .060f, 1.6f, 3.4f, .28f,  150, .12f, .30f, .85f, 850,  0.78f, .060f, .40f, .24f, 68,  0.10f, .25f, 0 },
+    { "HEAVY",   38, 165, .060f, 1.5f, 2.0f, .22f,  150, .12f, .30f, .85f, 850,  0.78f, .060f, .40f, .24f, 68,  0.10f, .10f, 0, .62f },
 };
 int n_kits(void) { return (int)(sizeof KITS / sizeof KITS[0]); }
 int kit_is_break(int k) { return KITS[k].brk; }
@@ -330,7 +331,8 @@ static void drum_hit(int v, float vel) {
     if (k->brk && (v == D_CH || v == D_OH)) d->x1 = 1.f + .035f * rng_b(&R);   /* every hat a little different */
     d->vel = vel; d->t = 0; d->amp = 1.f;
     switch (v) {
-    case D_KICK: d->ph = 0.25f; d->pe = 1; d->pc = dcoef(k->k_pdec); d->ac = dcoef(k->k_dec * (0.85f + 0.3f * vel)); d->cl = 1; d->clc = dcoef(.004f); break;
+    case D_KICK: if (d->amp < .05f) d->ph = 0.25f;   /* a hit over a ringing tail keeps its phase: no click */
+                  d->pe = 1; d->pc = dcoef(k->k_pdec); d->ac = dcoef(k->k_dec * (0.85f + 0.3f * vel)); d->cl = 1; d->clc = dcoef(.004f); break;
     case D_SNARE: d->ph = 0; d->ph2 = 0; d->pe = 1; d->pc = dcoef(k->s_tdec); d->ac = dcoef(k->s_dec); break;
     case D_CLAP: d->ac = dcoef(k->c_dec); break;
     case D_CH: d->ac = dcoef(k->h_cdec); D[D_OH].ac = dcoef(.012f); break;
@@ -520,6 +522,7 @@ void engine_init(void) {
 /* ====================================================================== */
 /* render                                                                 */
 /* ====================================================================== */
+static float kduck;   /* 0..1, how hard the kick is pushing the low end down right now */
 static float render_drums(float *rv_send) {
     const kit_t *k = &KITS[T.kit];
     float sum = 0, sr = g_sr, inv = 1.f / sr;
@@ -530,7 +533,11 @@ static float render_drums(float *rv_send) {
         d->ph += f * inv; if (d->ph >= 1) d->ph -= 1;
         float x = sin01(d->ph) * d->amp; d->amp *= d->ac;
         d->cl *= d->clc; x += rng_b(&R) * d->cl * k->k_click;
-        sum += tanh_f(x * k->k_drive * (0.6f + 0.5f * d->vel)) * 0.95f * d->vel; } }
+        float body = tanh_f(x * k->k_drive * (0.6f + 0.5f * d->vel));
+        if (k->duck > 0) body = body * .45f + sin01(d->ph) * d->amp * .42f;   /* HEAVY: half of it a clean sub, so it goes deep without fuzz */
+        sum += body * 0.95f * d->vel; } }
+    { float kd = D[D_KICK].amp * D[D_KICK].vel * k->duck;                    /* the pump follows the kick */
+      kduck += (kd - kduck) * (kd > kduck ? .05f : .0015f); }
     /* snare */
     { drum_t *d = &D[D_SNARE]; if (d->amp > 1e-3f) {
         d->pe *= d->pc;
@@ -931,6 +938,8 @@ void fw_audio(float *Lo, float *Ro, int n) {
         float rvL = (o[0] + o[2]) * 0.5f, rvR = (o[1] + o[3]) * 0.5f;
 
         /* ---- mix ---- */
+        float pump = 1.f - kduck;
+        bs *= pump; dn *= .4f + .6f * pump; pd *= .55f + .45f * pump;
         float dry = dr + bs + dn + pd + pl + cm + ig + lf + bites;
         float wet = T.space * 1.3f;
         float mL = dry + ksL + rvL * wet + eL * .8f, mR = dry + ksR + rvR * wet + eR * .8f;
